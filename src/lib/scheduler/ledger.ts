@@ -13,7 +13,9 @@ import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic
  *  - a booking is confirmed once, under one public reference, and a repeated
  *    request with the same key returns the same answer;
  *  - a reschedule keeps the original time until the new one is secured;
- *  - a cancel or move with an out-of-date version changes nothing.
+ *  - a cancel or move with an out-of-date version changes nothing;
+ *  - a queued notice is taken by one sender at a time, checked against the
+ *    booking at that moment, and never sent late or twice.
  *
  * MemoryLedger below is the reference implementation used by the tests and by
  * local development. The production ledger runs the same operations as
@@ -60,8 +62,46 @@ export interface Job {
   kind: JobKind;
   channel: "email" | "sms";
   runAt: number;
-  status: "pending" | "cancelled";
+  status: "pending" | "sent" | "cancelled" | "failed";
+  /** The booking version this notice was queued for. */
+  forVersion: number;
+  attempts: number;
+  /** A sender's lease, or the end of a back-off. The job is not offered before it. */
+  lockedUntil: number | null;
+  createdAt: number;
+  sentAt?: number;
+  lastError?: string;
 }
+
+/** A queued notice handed to a sender, with what the message needs and no more. */
+export interface OutboundNotice {
+  jobId: string;
+  kind: JobKind;
+  channel: "email" | "sms";
+  ref: string;
+  version: number;
+  start: number;
+  durationMin: number;
+  firstName: string;
+  email: string;
+  language: Language;
+  attempt: number;
+  /** When the notice was queued. A sender stamps the message from this, so a retry is identical. */
+  queuedAt: number;
+}
+
+export type FinishStatus = "sent" | "retry" | "failed" | "cancelled" | "not-found";
+
+/** What the manage link shows. No contact details. */
+export interface AppointmentView {
+  ref: string;
+  status: "confirmed" | "cancelled";
+  version: number;
+  start: number;
+}
+
+export const JOB_LEASE_MS = 5 * 60 * 1000;
+export const JOB_MAX_ATTEMPTS = 5;
 
 export interface AuditEntry {
   at: number;
@@ -108,6 +148,12 @@ export interface Ledger {
   }): Promise<ChangeResult>;
   cancel(input: { ref: string; expectedVersion: number; idempotencyKey: string; now: number }): Promise<CancelResult>;
   requestCallback(input: CallbackInput): Promise<{ ref: string }>;
+  /** A booking's current state, for the holder of its manage link. */
+  lookup(ref: string): Promise<AppointmentView | null>;
+  /** Take due notices under a lease. With `ref`, only that booking's. */
+  claimJobs(input: { now: number; limit?: number; ref?: string }): Promise<OutboundNotice[]>;
+  /** Record what happened to a taken notice. */
+  finishJob(input: { jobId: string; ok: boolean; detail?: string; now: number }): Promise<FinishStatus>;
 }
 
 interface Allocation {
@@ -233,7 +279,7 @@ export class MemoryLedger implements Ledger {
       createdAt: now,
     });
     this.adoptHold(holdId, ref);
-    this.enqueue(ref, hold.start, contact, now);
+    this.enqueue(ref, hold.start, contact, now, 1);
     this.audit.push({ at: now, actor: "visitor", action: "confirmed", ref, detail: { start: hold.start, resourceId: hold.resourceId } });
     const result: ConfirmResult = { status: "confirmed", ref, version: 1, start: hold.start, resourceId: hold.resourceId };
     this.idempotency.set(input.idempotencyKey, result);
@@ -270,7 +316,7 @@ export class MemoryLedger implements Ledger {
     appointment.occupiedEnd = occupied(hold.start, service).end;
     appointment.version += 1;
     for (const job of this.pendingJobs(ref)) job.status = "cancelled";
-    this.enqueue(ref, hold.start, this.contacts.get(appointment.contactId)!, now);
+    this.enqueue(ref, hold.start, this.contacts.get(appointment.contactId)!, now, appointment.version);
     this.audit.push({ at: now, actor: "visitor", action: "moved", ref, prior, detail: { start: hold.start, resourceId: hold.resourceId } });
     const result: ChangeResult = { status: "moved", ref, version: appointment.version, start: hold.start, resourceId: hold.resourceId };
     this.idempotency.set(input.idempotencyKey, result);
@@ -289,7 +335,18 @@ export class MemoryLedger implements Ledger {
     appointment.version += 1;
     this.allocations = this.allocations.filter((a) => !(a.kind === "appointment" && a.ownerId === ref));
     for (const job of this.pendingJobs(ref)) job.status = "cancelled";
-    this.jobs.push({ id: this.id("j"), ref, kind: "cancellation", channel: "email", runAt: now, status: "pending" });
+    this.jobs.push({
+      id: this.id("j"),
+      ref,
+      kind: "cancellation",
+      channel: "email",
+      runAt: now,
+      status: "pending",
+      forVersion: appointment.version,
+      attempts: 0,
+      lockedUntil: null,
+      createdAt: now,
+    });
     this.audit.push({ at: now, actor: "visitor", action: "cancelled", ref, prior });
     const result: CancelResult = { status: "cancelled", ref, version: appointment.version };
     this.idempotency.set(input.idempotencyKey, result);
@@ -314,6 +371,82 @@ export class MemoryLedger implements Ledger {
     const result = { ref };
     this.idempotency.set(input.idempotencyKey, result);
     return result;
+  }
+
+  // ---- notices -------------------------------------------------------------
+
+  async lookup(ref: string): Promise<AppointmentView | null> {
+    const found = this.appointments.get(ref);
+    return found ? { ref: found.ref, status: found.status, version: found.version, start: found.start } : null;
+  }
+
+  async claimJobs(input: { now: number; limit?: number; ref?: string }): Promise<OutboundNotice[]> {
+    const { now, ref } = input;
+    const limit = Math.max(1, Math.min(input.limit ?? 20, 50));
+    const due = this.jobs
+      .filter((j) => j.status === "pending" && j.runAt <= now && (j.lockedUntil === null || j.lockedUntil <= now) && (!ref || j.ref === ref))
+      .sort((a, b) => a.runAt - b.runAt)
+      .slice(0, limit);
+    const taken: OutboundNotice[] = [];
+    for (const job of due) {
+      const appointment = this.appointments.get(job.ref)!;
+      const contact = this.contacts.get(appointment.contactId)!;
+      const live = job.kind !== "cancellation";
+      // Checked at the moment of sending: the booking may have moved on since the notice was queued.
+      const skip =
+        job.forVersion !== appointment.version || appointment.status !== (live ? "confirmed" : "cancelled")
+          ? "superseded"
+          : (live && now >= appointment.start) || (job.kind === "reminder-day-before" && now >= appointment.start - 2 * HOUR)
+            ? "too-late"
+            : null;
+      if (skip) {
+        job.status = "cancelled";
+        job.lastError = skip;
+        job.lockedUntil = null;
+        continue;
+      }
+      job.attempts += 1;
+      job.lockedUntil = now + JOB_LEASE_MS;
+      taken.push({
+        jobId: job.id,
+        kind: job.kind,
+        channel: job.channel,
+        ref: job.ref,
+        version: job.forVersion,
+        start: appointment.start,
+        durationMin: this.service(appointment.serviceId)!.durationMin,
+        firstName: contact.firstName,
+        email: contact.email,
+        language: contact.language,
+        attempt: job.attempts,
+        queuedAt: job.createdAt,
+      });
+    }
+    return taken;
+  }
+
+  async finishJob(input: { jobId: string; ok: boolean; detail?: string; now: number }): Promise<FinishStatus> {
+    const job = this.jobs.find((j) => j.id === input.jobId);
+    if (!job) return "not-found";
+    // Withdrawn while it was being sent (the booking changed), or already settled: leave it.
+    if (job.status !== "pending") return job.status;
+    if (input.ok) {
+      job.status = "sent";
+      job.sentAt = input.now;
+      job.lockedUntil = null;
+      job.lastError = undefined;
+      this.audit.push({ at: input.now, actor: "system", action: "notice-sent", ref: job.ref, detail: { kind: job.kind, channel: job.channel, attempt: job.attempts } });
+      return "sent";
+    }
+    job.lastError = input.detail?.slice(0, 300);
+    if (job.attempts >= JOB_MAX_ATTEMPTS) {
+      job.status = "failed";
+      job.lockedUntil = null;
+      this.audit.push({ at: input.now, actor: "system", action: "notice-failed", ref: job.ref, detail: { kind: job.kind, channel: job.channel, attempts: job.attempts } });
+      return "failed";
+    }
+    job.lockedUntil = input.now + 2 ** job.attempts * 60_000; // back off 2, 4, 8, 16 minutes
+    return "retry";
   }
 
   // ---- staff operations ---------------------------------------------------
@@ -389,10 +522,12 @@ export class MemoryLedger implements Ledger {
     this.holds.delete(holdId);
   }
 
-  private enqueue(ref: string, start: number, contact: Contact, now: number): void {
+  private enqueue(ref: string, start: number, contact: Contact, now: number, forVersion: number): void {
     const add = (kind: JobKind, channel: "email" | "sms", runAt: number) => {
       // A reminder whose moment has already passed is skipped, never sent late.
-      if (runAt >= now) this.jobs.push({ id: this.id("j"), ref, kind, channel, runAt, status: "pending" });
+      if (runAt >= now) {
+        this.jobs.push({ id: this.id("j"), ref, kind, channel, runAt, status: "pending", forVersion, attempts: 0, lockedUntil: null, createdAt: now });
+      }
     };
     add("confirmation", "email", now);
     add("reminder-day-before", "email", start - 24 * HOUR);

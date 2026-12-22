@@ -3,9 +3,11 @@
 -- Run against a database that has the scheduler migrations applied. The block
 -- creates two test attorneys, exercises every operation, then RAISES its report
 -- on purpose so that everything it did is rolled back. A result that starts
--- with "LEDGER_REPORT" and shows "pass": true on all 25 lines is a pass.
+-- with "LEDGER_REPORT" and shows "pass": true on all 36 lines is a pass.
+-- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
+-- notices and the manage-link lookup (0004).
 --
--- The two sequences still advance by one each (sequences do not roll back).
+-- The two sequences still advance (sequences do not roll back).
 -- On a database with no real bookings, reset them afterwards:
 --   alter sequence sched_ref_seq restart with 1042;
 --   alter sequence sched_callback_seq restart with 8;
@@ -18,6 +20,9 @@ declare
   y timestamptz := date_trunc('day', now()) + interval '11 days 15 hours';
   h1 jsonb; h2 jsonb; h3 jsonb; h4 jsonb; h5 jsonb; h6 jsonb; h7 jsonb; hy jsonb;
   c1 jsonb; c1b jsonb; res jsonb; res2 jsonb; ref text; n int; n2 int; ok boolean;
+  z timestamptz := date_trunc('day', now()) + interval '12 days 15 hours';
+  w timestamptz := date_trunc('day', now()) + interval '13 days 15 hours';
+  hz jsonb; c2 jsonb; c3 jsonb; ref2 text; ref3 text; jb jsonb; jid uuid; jid2 uuid; st text; i int;
   contact jsonb := '{"first_name":"Test","last_name":"Visitor","phone":"(954) 555-0142","email":"test@example.com","language":"en","sms_consent":false,"verified_channel":"email"}';
 begin
   insert into sched_resources (id, kind, display_name) values ('test-att-1','attorney','Test attorney 1'), ('test-att-2','attorney','Test attorney 2');
@@ -103,6 +108,92 @@ begin
   r := r || jsonb_build_object('t','24 browser roles have no access; service role does','pass', ok);
   select bool_and(rowsecurity), count(*) into ok, n from pg_tables where schemaname = 'public' and tablename like 'sched\_%' escape '\';
   r := r || jsonb_build_object('t','25 row level security on every table','pass', ok, 'tables', n);
+
+  -- ---- sending the queued notices (0004) ---------------------------------
+  update sched_resources set sync_state = 'ok' where id like 'test-att-%';
+  hz := sched_place_hold('initial-call', z, 'n1');
+  c2 := sched_confirm((hz->>'hold_id')::uuid, 'n1', 'k-n1', contact, 'real-estate');
+  ref2 := c2->>'ref';
+
+  jb := sched_claim_jobs(20, ref2);
+  jid := (jb->0->>'job_id')::uuid;
+  r := r || jsonb_build_object('t','26 only the due notice is taken, with what the email needs','pass',
+    jsonb_array_length(jb) = 1 and jb->0->>'kind' = 'confirmation' and jb->0->>'ref' = ref2
+    and jb->0->>'email' = 'test@example.com' and jb->0->>'first_name' = 'Test' and jb->0->>'language' = 'en'
+    and (jb->0->>'attempt')::int = 1 and (jb->0->>'version')::int = 1 and (jb->0->>'starts_at')::timestamptz = z
+    and (jb->0->>'duration_min')::int = 20 and (jb->0->>'queued_at')::timestamptz <= now());
+  r := r || jsonb_build_object('t','27 a second sender cannot take a leased job','pass', jsonb_array_length(sched_claim_jobs(20, ref2)) = 0);
+
+  res := sched_finish_job(jid, false, 'provider 500');
+  select (status = 'pending' and locked_until > now() + interval '1 minute' and last_error = 'provider 500') into ok from sched_jobs where id = jid;
+  r := r || jsonb_build_object('t','28 a failed send backs off and stays queued','pass', res->>'status' = 'retry' and ok);
+
+  update sched_jobs set locked_until = now() - interval '1 second' where id = jid;
+  jb := sched_claim_jobs(20, ref2);
+  res := sched_finish_job(jid, true, 'msg_123');
+  select (status = 'sent' and sent_at is not null and provider_id = 'msg_123' and last_error is null) into ok from sched_jobs where id = jid;
+  select count(*) into n from sched_audit where action = 'notice-sent' and detail->>'kind' = 'confirmation';
+  r := r || jsonb_build_object('t','29 retry is attempt 2; success is recorded and audited','pass',
+    (jb->0->>'attempt')::int = 2 and res->>'status' = 'sent' and ok and n = 1);
+
+  res := sched_finish_job(jid, false, 'late failure');
+  select status into st from sched_jobs where id = jid;
+  r := r || jsonb_build_object('t','30 a sent notice is never offered or changed again','pass',
+    jsonb_array_length(sched_claim_jobs(20, ref2)) = 0 and res->>'status' = 'sent' and st = 'sent');
+
+  select j.id into jid2 from sched_jobs j join sched_appointments a on a.id = j.appointment_id
+   where a.public_ref = ref2 and j.kind = 'reminder-day-before';
+  update sched_jobs set run_at = now() - interval '1 minute' where id = jid2;
+  for i in 1..5 loop
+    update sched_jobs set locked_until = null where id = jid2;
+    jb := sched_claim_jobs(20, ref2);
+    res := sched_finish_job(jid2, false, 'mailbox unavailable');
+  end loop;
+  select (status = 'failed' and attempts = 5) into ok from sched_jobs where id = jid2;
+  select count(*) into n from sched_audit where action = 'notice-failed';
+  r := r || jsonb_build_object('t','31 five failed attempts mark the notice failed','pass', res->>'status' = 'failed' and ok and n = 1);
+
+  update sched_jobs j set run_at = now() - interval '1 minute' from sched_appointments a
+   where a.id = j.appointment_id and a.public_ref = ref2 and j.kind = 'reminder-same-day';
+  update sched_appointments set version = version + 1 where public_ref = ref2;
+  jb := sched_claim_jobs(20, ref2);
+  select (j.status = 'cancelled' and j.last_error = 'superseded') into ok from sched_jobs j join sched_appointments a on a.id = j.appointment_id
+   where a.public_ref = ref2 and j.kind = 'reminder-same-day';
+  r := r || jsonb_build_object('t','32 a notice for an older version is withdrawn, not sent','pass', jsonb_array_length(jb) = 0 and ok);
+
+  hz := sched_place_hold('initial-call', w, 'n2');
+  c3 := sched_confirm((hz->>'hold_id')::uuid, 'n2', 'k-n2', contact, 'deed-review');
+  ref3 := c3->>'ref';
+  update sched_appointments set starts_at = now() + interval '90 minutes' where public_ref = ref3;
+  update sched_jobs j set run_at = now() - interval '1 minute' from sched_appointments a where a.id = j.appointment_id and a.public_ref = ref3;
+  jb := sched_claim_jobs(20, ref3);
+  select (j.status = 'cancelled' and j.last_error = 'too-late') into ok from sched_jobs j join sched_appointments a on a.id = j.appointment_id
+   where a.public_ref = ref3 and j.kind = 'reminder-day-before';
+  r := r || jsonb_build_object('t','33 a day-before reminder is withdrawn once the same-day one is due','pass',
+    jsonb_array_length(jb) = 2 and jb->0->>'kind' <> 'reminder-day-before' and jb->1->>'kind' <> 'reminder-day-before' and ok);
+
+  jid := (jb->0->>'job_id')::uuid;
+  res2 := sched_cancel(ref3, 1, 'c-n2');
+  res := sched_finish_job(jid, true, 'msg_late');
+  select status into st from sched_jobs where id = jid;
+  jb := sched_claim_jobs(20, ref3);
+  r := r || jsonb_build_object('t','34 a cancel withdraws notices in flight and sends one cancellation','pass',
+    res2->>'status' = 'cancelled' and res->>'status' = 'cancelled' and st = 'cancelled'
+    and jsonb_array_length(jb) = 1 and jb->0->>'kind' = 'cancellation' and (jb->0->>'version')::int = 2);
+
+  res := sched_get_appointment(ref3);
+  r := r || jsonb_build_object('t','35 the manage lookup shows status, version and time, and no contact details','pass',
+    (res->>'found')::boolean and res->>'status' = 'cancelled' and (res->>'version')::int = 2 and res ? 'starts_at'
+    and not (res ? 'email') and not (res ? 'phone') and not (res ? 'first_name')
+    and not (sched_get_appointment('MM-0')->>'found')::boolean);
+
+  ok := not has_function_privilege('anon', 'public.sched_claim_jobs(integer,text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.sched_finish_job(uuid,boolean,text)', 'execute')
+    and not has_function_privilege('anon', 'public.sched_get_appointment(text)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_claim_jobs(integer,text)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_finish_job(uuid,boolean,text)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_get_appointment(text)', 'execute');
+  r := r || jsonb_build_object('t','36 only the service role can send or look up','pass', ok);
 
   raise exception 'LEDGER_REPORT %', r::text;
 end $$;

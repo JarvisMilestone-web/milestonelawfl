@@ -59,6 +59,18 @@ const dayIn = (ms: number, zone: string, long = false) =>
     day: "numeric",
   }).format(ms);
 
+/**
+ * The link in a booking's email ends in "#manage=<reference>.<token>". The
+ * fragment is never sent to a server, so the token stays out of logs.
+ */
+function manageFromHash(hash: string): { ref: string; token: string } | null {
+  if (!hash.startsWith("#manage=")) return null;
+  const value = hash.slice("#manage=".length);
+  const dot = value.indexOf(".");
+  if (dot < 1 || dot === value.length - 1) return null;
+  return { ref: value.slice(0, dot), token: value.slice(dot + 1) };
+}
+
 const newKey = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
@@ -126,16 +138,56 @@ export default function BookingFlow() {
 
   useEffect(() => {
     setLocalZone(Intl.DateTimeFormat().resolvedOptions().timeZone || OFFICE_TZ);
-    try {
-      const saved = sessionStorage.getItem(STORAGE);
-      if (saved) {
-        setBooking(JSON.parse(saved) as Booking);
-        setStep("done");
+    // Opens the booking named by an emailed link. True when the address held one.
+    const openLink = (): boolean => {
+      const link = manageFromHash(window.location.hash);
+      if (!link) return false;
+      // Take the token out of the address bar and this history entry before anything else.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      void call("manage", { ref: link.ref, manageToken: link.token }).then((result) => {
+        if (result.ok && result.data.status === "confirmed") {
+          const next: Booking = {
+            ref: String(result.data.ref),
+            version: Number(result.data.version),
+            start: Number(result.data.start),
+            manageToken: link.token,
+          };
+          try {
+            sessionStorage.setItem(STORAGE, JSON.stringify(next));
+          } catch {
+            /* ignore */
+          }
+          setBooking(next);
+          setHold(null);
+          setStart(null);
+          setEditing(false);
+          setNotice("");
+          setStep("done");
+        } else if (result.ok) {
+          setNotice("");
+          setStep("cancelled");
+        } else {
+          setNotice("This link has expired or is no longer valid. To change a call, please phone the office.");
+        }
+      });
+      return true;
+    };
+    if (!openLink()) {
+      try {
+        const saved = sessionStorage.getItem(STORAGE);
+        if (saved) {
+          setBooking(JSON.parse(saved) as Booking);
+          setStep("done");
+        }
+      } catch {
+        /* a private window may refuse storage; the flow still works */
       }
-    } catch {
-      /* a private window may refuse storage; the flow still works */
     }
     void loadAvailability();
+    // A link pasted into a tab that already shows this page changes only the fragment.
+    const onHash = () => void openLink();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, [loadAvailability]);
 
   // Move keyboard and screen-reader focus to each new step's heading.
@@ -580,11 +632,22 @@ export default function BookingFlow() {
                   <li>Is there a date the lawyer should know about?</li>
                 </ol>
               </div>
-              <p className="text-sm text-ink-500">Your reference stays the same if you move the call. Keep this page open to change it, or call the office.</p>
-              <div className="flex flex-wrap gap-3">
-                <button type="button" className="btn-navy" onClick={() => { setEditing(true); setStart(null); go("time"); }}>Reschedule</button>
-                <button type="button" className="btn-outline-dark" onClick={() => { opKey.current = newKey(); go("cancel"); }}>Cancel appointment</button>
-              </div>
+              {booking.start <= Date.now() ? (
+                <p className="text-sm text-ink-500">This call&apos;s time has passed. To arrange another, please call the office.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-500">
+                    Your reference stays the same if you move the call.{" "}
+                    {avail?.mode === "demo"
+                      ? "Keep this page open to change it, or call the office."
+                      : "A confirmation email is on its way, with a link to change or cancel later. You can also call the office."}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <button type="button" className="btn-navy" onClick={() => { setEditing(true); setStart(null); go("time"); }}>Reschedule</button>
+                    <button type="button" className="btn-outline-dark" onClick={() => { opKey.current = newKey(); go("cancel"); }}>Cancel appointment</button>
+                  </div>
+                </>
+              )}
             </div>
           )}
 

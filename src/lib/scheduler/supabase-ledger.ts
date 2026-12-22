@@ -1,7 +1,18 @@
 import { candidateStarts, computeSlots } from "./availability";
 import { CallbackStorageError } from "./ledger";
-import type { CallbackInput, CancelResult, ChangeResult, ConfirmResult, HoldResult, Ledger } from "./ledger";
-import type { Contact, Interval, OfficeRules, ServiceRule, Slot, Weekday } from "./types";
+import type {
+  AppointmentView,
+  CallbackInput,
+  CancelResult,
+  ChangeResult,
+  ConfirmResult,
+  FinishStatus,
+  HoldResult,
+  JobKind,
+  Ledger,
+  OutboundNotice,
+} from "./ledger";
+import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Weekday } from "./types";
 
 /**
  * The production ledger: the same operations as MemoryLedger, run as Postgres
@@ -201,5 +212,57 @@ export class SupabaseLedger implements Ledger {
     } catch {
       throw new CallbackStorageError();
     }
+  }
+
+  async lookup(ref: string): Promise<AppointmentView | null> {
+    const row = await this.rpc<{ found: boolean; ref?: string; status?: "confirmed" | "cancelled"; version?: number; starts_at?: string }>(
+      "sched_get_appointment",
+      { p_ref: ref },
+    );
+    if (!row.found || !row.ref || !row.status || !row.version || !row.starts_at) return null;
+    return { ref: row.ref, status: row.status, version: row.version, start: Date.parse(row.starts_at) };
+  }
+
+  // The database clock decides what is due and when a lease ends; `now` is not sent.
+  async claimJobs(input: { now: number; limit?: number; ref?: string }): Promise<OutboundNotice[]> {
+    const rows = await this.rpc<
+      Array<{
+        job_id: string;
+        kind: JobKind;
+        channel: "email" | "sms";
+        ref: string;
+        version: number;
+        starts_at: string;
+        duration_min: number;
+        first_name: string;
+        email: string;
+        language: Language;
+        attempt: number;
+        queued_at: string;
+      }>
+    >("sched_claim_jobs", { p_limit: input.limit ?? 20, p_ref: input.ref ?? null });
+    return rows.map((row) => ({
+      jobId: row.job_id,
+      kind: row.kind,
+      channel: row.channel,
+      ref: row.ref,
+      version: row.version,
+      start: Date.parse(row.starts_at),
+      durationMin: row.duration_min,
+      firstName: row.first_name,
+      email: row.email,
+      language: row.language,
+      attempt: row.attempt,
+      queuedAt: Date.parse(row.queued_at),
+    }));
+  }
+
+  async finishJob(input: { jobId: string; ok: boolean; detail?: string; now: number }): Promise<FinishStatus> {
+    const row = await this.rpc<{ status: FinishStatus }>("sched_finish_job", {
+      p_job: input.jobId,
+      p_ok: input.ok,
+      p_detail: input.detail ?? null,
+    });
+    return row.status;
   }
 }

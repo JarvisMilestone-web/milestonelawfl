@@ -63,6 +63,11 @@ export function checkChallenge(
   return safeEqual(parsed.sig, sign(secret, ["challenge", norm(email), normCode(code), sessionKey, String(parsed.exp)]));
 }
 
+/** Whether an Authorization header is exactly "Bearer <secret>". False when no secret is set. */
+export function bearerMatches(header: string | null, secret: string | undefined): boolean {
+  return Boolean(secret) && header !== null && safeEqual(header, `Bearer ${secret}`);
+}
+
 export function signManage(secret: string, ref: string, now: number): string {
   const exp = now + MANAGE_TTL_MS;
   return `${exp}.${sign(secret, ["manage", ref, String(exp)])}`;

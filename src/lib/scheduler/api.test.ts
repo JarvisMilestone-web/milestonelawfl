@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getAvailability, postAppointment, postCallback, postCancel, postChange, postHold, postVerify } from "./api";
+import { getAvailability, postAppointment, postCallback, postCancel, postChange, postHold, postManage, postVerify } from "./api";
 import type { Ctx } from "./api";
 import { INITIAL_CALL, OFFICE } from "./config";
 import { MemoryLedger } from "./ledger";
 import type { Runtime } from "./runtime";
 import { localToUtc } from "./time";
+import { signManage } from "./tokens";
 
 const NY = "America/New_York";
 const NOW = localToUtc(2027, 1, 11, 8, 0, NY);
@@ -125,6 +126,43 @@ describe("booking API", () => {
     expect(sent).toHaveLength(1);
     const broken = { ...live, sendCode: async () => Promise.reject(new Error("provider down")) };
     expect(await postVerify(broken, { email: person.email })).toMatchObject({ status: 503, body: { error: "delivery-unavailable" } });
+  });
+
+  it("opens a booking from its emailed link, and shows no contact details", async () => {
+    const ctx = demo();
+    const booked = await bookVia(ctx);
+    const opened = await postManage(ctx, { ref: booked.ref, manageToken: booked.manageToken });
+    expect(opened).toEqual({ status: 200, body: { ref: booked.ref, status: "confirmed", version: 1, start: SLOT } });
+    expect((await postManage(ctx, { ref: booked.ref, manageToken: "1.forged" })).status).toBe(403);
+    // A token is good for its own reference only, and only until it expires.
+    expect((await postManage(ctx, { ref: "MM-1043", manageToken: booked.manageToken })).status).toBe(403);
+    expect((await postManage({ ...ctx, now: NOW + 46 * 86_400_000 }, { ref: booked.ref, manageToken: booked.manageToken })).status).toBe(403);
+    expect((await postManage(ctx, { ref: "MM-9999", manageToken: signManage("test-secret", "MM-9999", NOW) })).status).toBe(404);
+    await postCancel(ctx, { ref: booked.ref, manageToken: booked.manageToken, version: 1, idempotencyKey: "c1" });
+    expect((await postManage(ctx, { ref: booked.ref, manageToken: booked.manageToken })).body).toMatchObject({ status: "cancelled", version: 2 });
+  });
+
+  it("sends the booking's email after a confirm, a move and a cancel", async () => {
+    const asked: string[] = [];
+    const ctx = { ...demo(), notify: async (ref: string) => void asked.push(ref) };
+    const booked = await bookVia(ctx);
+    expect(asked).toEqual([booked.ref]);
+    const hold = await postHold(ctx, { start: LATER });
+    await postChange(ctx, { ref: booked.ref, version: 1, holdId: hold.body.holdId, idempotencyKey: "m1", manageToken: booked.manageToken });
+    await postCancel(ctx, { ref: booked.ref, version: 2, idempotencyKey: "c1", manageToken: booked.manageToken });
+    expect(asked).toEqual([booked.ref, booked.ref, booked.ref]);
+    // A refused request sends nothing.
+    await postCancel(ctx, { ref: booked.ref, version: 2, idempotencyKey: "c2", manageToken: booked.manageToken });
+    expect(asked).toHaveLength(3);
+  });
+
+  it("keeps the booking when its email cannot be sent", async () => {
+    const ctx = { ...demo(), notify: async () => Promise.reject(new Error("provider down")) };
+    const booked = await bookVia(ctx);
+    expect(booked).toMatchObject({ status: "confirmed", ref: "MM-1042" });
+    expect(ctx.ledger.getAppointment("MM-1042")?.status).toBe("confirmed");
+    // The notice is still queued for the timed sender.
+    expect(ctx.ledger.pendingJobs("MM-1042").map((j) => j.kind)).toContain("confirmation");
   });
 
   it("records a callback, validates it, and never claims success on a storage failure", async () => {

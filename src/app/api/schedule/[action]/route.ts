@@ -7,11 +7,14 @@ import {
   postCancel,
   postChange,
   postHold,
+  postManage,
   postVerify,
 } from "@/lib/scheduler/api";
 import type { ApiResult, Ctx } from "@/lib/scheduler/api";
-import { sendVerificationEmail } from "@/lib/scheduler/delivery";
+import { resendMailer, sendVerificationEmail } from "@/lib/scheduler/delivery";
+import { publicUrlFrom, sendDueNotices } from "@/lib/scheduler/notify";
 import { getRuntime } from "@/lib/scheduler/runtime";
+import type { Runtime } from "@/lib/scheduler/runtime";
 import { newId } from "@/lib/scheduler/tokens";
 
 export const dynamic = "force-dynamic";
@@ -34,12 +37,31 @@ function sessionKey(): string {
   return fresh;
 }
 
+/** The longest a visitor waits on their own email. Past it, the notice is left to the timed sender. */
+const SEND_NOW_LIMIT_MS = 6000;
+
+/** Sends a booking's email as part of the request. Only on the real ledger with real delivery. */
+function notifier(runtime: Runtime): Ctx["notify"] {
+  const mailer = resendMailer(process.env);
+  const ledger = runtime.ledger;
+  if (runtime.mode !== "database" || !ledger || !mailer) return undefined;
+  return async (ref) => {
+    const work = sendDueNotices(
+      { ledger, mailer, secret: runtime.secret, publicUrl: publicUrlFrom(process.env), now: Date.now() },
+      { ref },
+    ).catch(() => undefined);
+    await Promise.race([work, new Promise((resolve) => setTimeout(resolve, SEND_NOW_LIMIT_MS))]);
+  };
+}
+
 function context(): Ctx {
+  const runtime = getRuntime();
   return {
-    runtime: getRuntime(),
+    runtime,
     sessionKey: sessionKey(),
     now: Date.now(),
     sendCode: (email, code) => sendVerificationEmail(process.env, email, code),
+    notify: notifier(runtime),
   };
 }
 
@@ -68,6 +90,7 @@ const POST_HANDLERS: Record<string, (ctx: Ctx, body: Record<string, unknown>) =>
   change: postChange,
   cancel: postCancel,
   callbacks: postCallback,
+  manage: postManage,
 };
 
 // Only POST changes anything. A link opened by an email scanner (a GET) cannot move or cancel a booking.

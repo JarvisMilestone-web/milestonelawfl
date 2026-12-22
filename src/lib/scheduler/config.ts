@@ -1,4 +1,4 @@
-import type { OfficeRules, ServiceRule } from "./types";
+import type { Language, OfficeRules, ServiceRule } from "./types";
 
 /**
  * Release-one defaults.
@@ -34,3 +34,21 @@ export const INITIAL_CALL: ServiceRule = {
 
 /** A visitor's hold on a time while they enter and verify contact details. */
 export const HOLD_TTL_MS = 5 * 60 * 1000;
+
+/** How the firm signs its messages. The same details the site already shows. */
+export const FIRM = {
+  name: "Muroff, Milestone & Milestone, P.A.",
+  shortName: "Muroff, Milestone & Milestone",
+  tagline: "Attorneys at Law · Since 1980",
+  address: "100 North Federal Highway, Suite 200, Hallandale Beach, FL",
+  phones: { broward: "954.454.4522", miamiDade: "305.682.2324" },
+} as const;
+
+/**
+ * Languages whose email copy the firm has read and approved.
+ *
+ * Spanish, Russian and Ukrainian copy exists in emails.ts as DRAFTS written
+ * for review. Until a fluent reader at the firm approves a language and it is
+ * added here, a visitor who asked for it receives the English email.
+ */
+export const REVIEWED_EMAIL_LANGUAGES: readonly Language[] = ["en"];

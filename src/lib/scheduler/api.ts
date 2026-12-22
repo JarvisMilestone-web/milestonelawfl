@@ -1,4 +1,4 @@
-import { INITIAL_CALL, OFFICE } from "./config";
+import { FIRM, INITIAL_CALL, OFFICE } from "./config";
 import { canBook } from "./runtime";
 import type { Runtime } from "./runtime";
 import { dateKey } from "./time";
@@ -14,7 +14,7 @@ import type { Contact, Language, Topic } from "./types";
  * call does not engage the firm.
  */
 
-export const PHONES = { broward: "954.454.4522", miamiDade: "305.682.2324" } as const;
+export const PHONES = FIRM.phones;
 
 export interface Ctx {
   runtime: Runtime;
@@ -22,6 +22,8 @@ export interface Ctx {
   now: number;
   /** Delivers a verification code. Throws when it cannot. */
   sendCode?: (email: string, code: string, language: Language) => Promise<void>;
+  /** Sends one booking's due notices now. Absent where nothing can be delivered. */
+  notify?: (ref: string) => Promise<void>;
 }
 
 export interface ApiResult {
@@ -55,6 +57,20 @@ const closed = (): ApiResult => ({
   body: { error: "closed", message: "Online booking is not available right now. Please call the office.", phones: PHONES },
 });
 const bad = (field: string): ApiResult => ({ status: 400, body: { error: "invalid", field } });
+
+/**
+ * Send this booking's email straight away. The booking is already recorded by
+ * the time this runs, so a delivery problem never changes the visitor's
+ * answer: the notice stays queued and the timed sender tries again.
+ */
+async function sendNow(ctx: Ctx, ref: string): Promise<void> {
+  if (!ctx.notify) return;
+  try {
+    await ctx.notify(ref);
+  } catch {
+    /* still queued */
+  }
+}
 
 export async function getAvailability(ctx: Ctx): Promise<ApiResult> {
   const { runtime } = ctx;
@@ -146,6 +162,7 @@ export async function postAppointment(ctx: Ctx, body: Record<string, unknown>): 
   };
   const result = await runtime.ledger.confirm({ holdId, sessionKey: ctx.sessionKey, contact, idempotencyKey: key, now: ctx.now });
   if (result.status === "confirmed") {
+    await sendNow(ctx, result.ref);
     return {
       status: 200,
       body: {
@@ -185,6 +202,7 @@ export async function postChange(ctx: Ctx, body: Record<string, unknown>): Promi
     now: ctx.now,
   });
   if (result.status === "moved") {
+    await sendNow(ctx, result.ref);
     return { status: 200, body: { status: "moved", ref: result.ref, version: result.version, start: result.start } };
   }
   // Any other outcome means nothing changed: the original time is still booked.
@@ -197,8 +215,27 @@ export async function postCancel(ctx: Ctx, body: Record<string, unknown>): Promi
   if (!input) return bad("request");
   if (input === "forbidden") return { status: 403, body: { error: "forbidden" } };
   const result = await ctx.runtime.ledger.cancel({ ref: input.ref, expectedVersion: input.version, idempotencyKey: input.key, now: ctx.now });
-  if (result.status === "cancelled") return { status: 200, body: { status: "cancelled", ref: result.ref, version: result.version } };
+  if (result.status === "cancelled") {
+    await sendNow(ctx, result.ref);
+    return { status: 200, body: { status: "cancelled", ref: result.ref, version: result.version } };
+  }
   return { status: result.status === "not-found" ? 404 : 409, body: { status: result.status } };
+}
+
+/**
+ * Opens a booking from the link in its email. The token proves the reader
+ * holds that email; the answer is the time, status and version, and no
+ * contact details.
+ */
+export async function postManage(ctx: Ctx, body: Record<string, unknown>): Promise<ApiResult> {
+  if (!ctx.runtime.ledger) return closed();
+  const ref = text(body.ref, 40);
+  const token = text(body.manageToken, 200);
+  if (!ref || !token) return bad("request");
+  if (!checkManage(ctx.runtime.secret, token, ref, ctx.now)) return { status: 403, body: { error: "forbidden" } };
+  const found = await ctx.runtime.ledger.lookup(ref);
+  if (!found) return { status: 404, body: { error: "not-found" } };
+  return { status: 200, body: { ref: found.ref, status: found.status, version: found.version, start: found.start } };
 }
 
 export async function postCallback(ctx: Ctx, body: Record<string, unknown>): Promise<ApiResult> {
