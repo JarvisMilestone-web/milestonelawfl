@@ -13,11 +13,14 @@ import {
 import type { ApiResult, Ctx } from "@/lib/scheduler/api";
 import { resendMailer, sendVerificationEmail } from "@/lib/scheduler/delivery";
 import { publicUrlFrom, sendDueNotices } from "@/lib/scheduler/notify";
+import { officeEmailFrom, sendOfficeNotices } from "@/lib/scheduler/office";
 import { getRuntime } from "@/lib/scheduler/runtime";
 import type { Runtime } from "@/lib/scheduler/runtime";
 import { newId } from "@/lib/scheduler/tokens";
 
 export const dynamic = "force-dynamic";
+// Room for the visitor's email and the office's notice to both leave before the answer.
+export const maxDuration = 30;
 
 const COOKIE = "ms_sched";
 
@@ -93,6 +96,26 @@ const POST_HANDLERS: Record<string, (ctx: Ctx, body: Record<string, unknown>) =>
   manage: postManage,
 };
 
+/** The actions the office hears about: a call booked, moved or cancelled, and a callback request. */
+const TELLS_OFFICE = new Set(["appointments", "change", "cancel", "callbacks"]);
+
+/** The longest a visitor waits while the office's notice is sent. Past it, the timed sender delivers it. */
+const TELL_OFFICE_LIMIT_MS = 4000;
+
+/**
+ * Emails the office about what just happened. The notice itself was already
+ * stored with the change, so a failure here loses nothing: the timed sender
+ * picks it up within minutes.
+ */
+async function tellOfficeNow(runtime: Runtime): Promise<void> {
+  const mailer = resendMailer(process.env);
+  const to = officeEmailFrom(process.env);
+  const ledger = runtime.ledger;
+  if (runtime.mode !== "database" || !ledger || !mailer || !to) return;
+  const work = sendOfficeNotices({ ledger, mailer, to, now: Date.now() }, { limit: 5 }).catch(() => undefined);
+  await Promise.race([work, new Promise((resolve) => setTimeout(resolve, TELL_OFFICE_LIMIT_MS))]);
+}
+
 // Only POST changes anything. A link opened by an email scanner (a GET) cannot move or cancel a booking.
 export async function POST(request: Request, { params }: { params: { action: string } }) {
   const handler = POST_HANDLERS[params.action];
@@ -100,7 +123,10 @@ export async function POST(request: Request, { params }: { params: { action: str
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "invalid" }, { status: 400 });
   try {
-    return reply(await handler(context(), body));
+    const ctx = context();
+    const result = await handler(ctx, body);
+    if (result.status === 200 && TELLS_OFFICE.has(params.action)) await tellOfficeNow(ctx.runtime);
+    return reply(result);
   } catch {
     return failure();
   }

@@ -3,9 +3,10 @@
 -- Run against a database that has the scheduler migrations applied. The block
 -- creates two test attorneys, exercises every operation, then RAISES its report
 -- on purpose so that everything it did is rolled back. A result that starts
--- with "LEDGER_REPORT" and shows "pass": true on all 36 lines is a pass.
+-- with "LEDGER_REPORT" and shows "pass": true on all 45 lines is a pass.
 -- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
--- notices and the manage-link lookup (0004).
+-- notices and the manage-link lookup (0004); 37-45 cover telling the office
+-- (0005).
 --
 -- The two sequences still advance (sequences do not roll back).
 -- On a database with no real bookings, reset them afterwards:
@@ -23,6 +24,8 @@ declare
   z timestamptz := date_trunc('day', now()) + interval '12 days 15 hours';
   w timestamptz := date_trunc('day', now()) + interval '13 days 15 hours';
   hz jsonb; c2 jsonb; c3 jsonb; ref2 text; ref3 text; jb jsonb; jid uuid; jid2 uuid; st text; i int;
+  v timestamptz := date_trunc('day', now()) + interval '17 days 15 hours';
+  ho jsonb; co jsonb; refo text;
   contact jsonb := '{"first_name":"Test","last_name":"Visitor","phone":"(954) 555-0142","email":"test@example.com","language":"en","sms_consent":false,"verified_channel":"email"}';
 begin
   insert into sched_resources (id, kind, display_name) values ('test-att-1','attorney','Test attorney 1'), ('test-att-2','attorney','Test attorney 2');
@@ -97,7 +100,7 @@ begin
   update sched_resources set sync_state = 'stale' where id like 'test-att-%';
   res := sched_place_hold('initial-call', y + interval '1 hour', 's8');
   r := r || jsonb_build_object('t','22 stale calendar pauses new bookings','pass', not (res->>'ok')::boolean and res->>'reason' = 'paused');
-  res := sched_request_callback('Test', '(954) 555-0142', 'es', 'real-estate', 'cb1');
+  res := sched_request_callback('Test', '(954) 555-0142', 'ru', 'real-estate', 'cb1');
   r := r || jsonb_build_object('t','23 callback still works and gets its own reference','pass', res->>'ref' like 'CB-%', 'ref', res->>'ref');
 
   ok := not has_table_privilege('anon', 'public.sched_appointments', 'select')
@@ -194,6 +197,78 @@ begin
     and has_function_privilege('service_role', 'public.sched_finish_job(uuid,boolean,text)', 'execute')
     and has_function_privilege('service_role', 'public.sched_get_appointment(text)', 'execute');
   r := r || jsonb_build_object('t','36 only the service role can send or look up','pass', ok);
+
+  -- ---- telling the office (0005) -------------------------------------------
+  -- Everything above also wrote office notices. Start this part from none.
+  delete from sched_office_notices;
+
+  ho := sched_place_hold('initial-call', v, 'o1');
+  co := sched_confirm((ho->>'hold_id')::uuid, 'o1', 'k-o1', contact, 'deed-review');
+  refo := co->>'ref';
+  select count(*) into n from sched_office_notices;
+  select detail into res from sched_office_notices where public_ref = refo and kind = 'booked';
+  r := r || jsonb_build_object('t','37 a booking tells the office once, with who and when','pass',
+    n = 1 and res->>'first_name' = 'Test' and res->>'last_name' = 'Visitor' and res->>'phone' = '(954) 555-0142'
+    and res->>'email' = 'test@example.com' and res->>'topic' = 'deed-review' and (res->>'starts_at')::timestamptz = v);
+
+  res := sched_confirm((ho->>'hold_id')::uuid, 'o1', 'k-o1', contact, 'deed-review');
+  select count(*) into n from sched_office_notices;
+  r := r || jsonb_build_object('t','38 a repeated confirmation tells the office nothing new','pass', res->>'ref' = refo and n = 1);
+
+  ho := sched_place_hold('initial-call', v + interval '1 day', 'o1');
+  res := sched_reschedule(refo, 1, (ho->>'hold_id')::uuid, 'o1', 'm-o1');
+  select count(*) into n from sched_office_notices where public_ref = refo and kind = 'moved';
+  select detail into res2 from sched_office_notices where public_ref = refo and kind = 'moved';
+  r := r || jsonb_build_object('t','39 a move tells the office the new time and the old one','pass',
+    res->>'status' = 'moved' and n = 1 and (res2->>'starts_at')::timestamptz = v + interval '1 day'
+    and (res2->>'prior_starts_at')::timestamptz = v);
+
+  res := sched_cancel(refo, 2, 'c-o1');
+  select count(*) into n from sched_office_notices where public_ref = refo and kind = 'cancelled';
+  select count(*) into n2 from sched_office_notices;
+  r := r || jsonb_build_object('t','40 a cancellation tells the office once','pass', res->>'status' = 'cancelled' and n = 1 and n2 = 3);
+
+  res := sched_request_callback('Sam', '305 555 0199', 'uk', 'real-estate', 'cb-o1');
+  res2 := sched_request_callback('Sam', '305 555 0199', 'uk', 'real-estate', 'cb-o1');
+  select count(*) into n from sched_office_notices where kind = 'callback';
+  select detail into jb from sched_office_notices where kind = 'callback';
+  r := r || jsonb_build_object('t','41 a callback request tells the office once, even when repeated','pass',
+    res->>'ref' = res2->>'ref' and n = 1 and jb->>'first_name' = 'Sam' and jb->>'phone' = '305 555 0199' and jb->>'language' = 'uk');
+
+  jb := sched_claim_office_notices(20);
+  res := sched_claim_office_notices(20);
+  r := r || jsonb_build_object('t','42 each notice is handed to one sender at a time, oldest first','pass',
+    jsonb_array_length(jb) = 4 and jsonb_array_length(res) = 0
+    and jb->0->>'kind' = 'booked' and jb->1->>'kind' = 'moved' and jb->2->>'kind' = 'cancelled' and jb->3->>'kind' = 'callback'
+    and jb->0->>'ref' = refo and (jb->0->>'attempt')::int = 1 and jb->3->>'phone' = '305 555 0199');
+
+  jid := (jb->0->>'id')::uuid;
+  res := sched_finish_office_notice(jid, true, null);
+  res2 := sched_finish_office_notice(jid, false, 'late failure');
+  select status into st from sched_office_notices where id = jid;
+  r := r || jsonb_build_object('t','43 a sent notice stays sent','pass', res->>'status' = 'sent' and res2->>'status' = 'sent' and st = 'sent');
+
+  jid2 := (jb->3->>'id')::uuid;
+  res := sched_finish_office_notice(jid2, false, 'Email delivery failed with status 500');
+  select (locked_until > now() + interval '1 minute' and locked_until <= now() + interval '2 minutes' and status = 'pending') into ok
+    from sched_office_notices where id = jid2;
+  for i in 2..5 loop
+    update sched_office_notices set locked_until = null where id = jid2;
+    perform sched_claim_office_notices(20);
+    res2 := sched_finish_office_notice(jid2, false, 'Email delivery failed with status 500');
+  end loop;
+  select status into st from sched_office_notices where id = jid2;
+  r := r || jsonb_build_object('t','44 a failed notice waits, is retried, and is marked failed after five attempts','pass',
+    res->>'status' = 'retry' and ok and res2->>'status' = 'failed' and st = 'failed');
+
+  ok := not has_function_privilege('anon', 'public.sched_claim_office_notices(integer)', 'execute')
+    and not has_function_privilege('authenticated', 'public.sched_finish_office_notice(uuid,boolean,text)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_claim_office_notices(integer)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_finish_office_notice(uuid,boolean,text)', 'execute')
+    and not has_table_privilege('anon', 'public.sched_office_notices', 'select')
+    and not has_table_privilege('authenticated', 'public.sched_office_notices', 'select')
+    and (select relrowsecurity from pg_class where oid = 'public.sched_office_notices'::regclass);
+  r := r || jsonb_build_object('t','45 only the service role can read or send office notices','pass', ok);
 
   raise exception 'LEDGER_REPORT %', r::text;
 end $$;

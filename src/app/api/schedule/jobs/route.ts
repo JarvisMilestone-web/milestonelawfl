@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resendMailer } from "@/lib/scheduler/delivery";
 import { publicUrlFrom, sendDueNotices } from "@/lib/scheduler/notify";
+import { officeEmailFrom, sendOfficeNotices } from "@/lib/scheduler/office";
 import { getRuntime } from "@/lib/scheduler/runtime";
 import { bearerMatches } from "@/lib/scheduler/tokens";
 
@@ -31,11 +32,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, skipped: "not-configured" }, { headers: noStore });
   }
   try {
+    const now = Date.now();
+    // The office first: a notice the first attempt could not deliver must not wait behind reminders.
+    const to = officeEmailFrom(process.env);
+    const office = to ? await sendOfficeNotices({ ledger: runtime.ledger, mailer, to, now }, { limit: 25 }) : null;
     const report = await sendDueNotices(
-      { ledger: runtime.ledger, mailer, secret: runtime.secret, publicUrl: publicUrlFrom(process.env), now: Date.now() },
+      { ledger: runtime.ledger, mailer, secret: runtime.secret, publicUrl: publicUrlFrom(process.env), now },
       { limit: 25 },
     );
-    return NextResponse.json({ ok: true, ...report }, { headers: noStore });
+    return NextResponse.json({ ok: true, ...report, office }, { headers: noStore });
   } catch {
     return NextResponse.json({ ok: false }, { status: 503, headers: noStore });
   }

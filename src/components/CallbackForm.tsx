@@ -37,8 +37,8 @@ export default function CallbackForm() {
     let alive = true;
     fetch("/api/schedule/availability/", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { mode?: string } | null) => {
-        if (alive) setState(data && data.mode !== "closed" ? "open" : "closed");
+      .then((data: { callbacks?: boolean } | null) => {
+        if (alive) setState(data?.callbacks === true ? "open" : "closed");
       })
       .catch(() => alive && setState("closed"));
     return () => {

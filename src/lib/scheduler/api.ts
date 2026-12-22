@@ -1,5 +1,5 @@
 import { FIRM, INITIAL_CALL, OFFERED_LANGUAGES, OFFICE, TEXT_REMINDERS_ENABLED } from "./config";
-import { canBook } from "./runtime";
+import { canBook, canTakeCallbacks } from "./runtime";
 import type { Runtime } from "./runtime";
 import { dateKey } from "./time";
 import { checkChallenge, checkManage, newCode, signChallenge, signManage } from "./tokens";
@@ -77,6 +77,8 @@ export async function getAvailability(ctx: Ctx): Promise<ApiResult> {
   const base = {
     mode: runtime.mode,
     canBook: canBook(runtime),
+    /** Whether a callback request will be taken and the office told. */
+    callbacks: canTakeCallbacks(runtime),
     timeZone: OFFICE.timeZone,
     durationMin: INITIAL_CALL.durationMin,
     phones: PHONES,
@@ -242,7 +244,8 @@ export async function postManage(ctx: Ctx, body: Record<string, unknown>): Promi
 }
 
 export async function postCallback(ctx: Ctx, body: Record<string, unknown>): Promise<ApiResult> {
-  if (!ctx.runtime.ledger) return closed();
+  // A request the office would never hear about is not taken at all.
+  if (!ctx.runtime.ledger || !canTakeCallbacks(ctx.runtime)) return closed();
   const firstName = text(body.firstName, 80);
   const tel = phone(body.phone);
   const lang = language(body.language);

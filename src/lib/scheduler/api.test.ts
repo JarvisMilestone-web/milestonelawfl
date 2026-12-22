@@ -14,7 +14,7 @@ const LATER = localToUtc(2027, 1, 14, 9, 0, NY);
 
 function demo(overrides: Partial<Runtime> = {}): Ctx & { ledger: MemoryLedger } {
   const ledger = new MemoryLedger(OFFICE, [INITIAL_CALL]);
-  const runtime: Runtime = { mode: "demo", ledger, secret: "test-secret", canDeliverEmail: false, ...overrides };
+  const runtime: Runtime = { mode: "demo", ledger, secret: "test-secret", canDeliverEmail: false, canTellOffice: false, ...overrides };
   return { runtime, sessionKey: "a".repeat(32), now: NOW, ledger };
 }
 
@@ -117,9 +117,23 @@ describe("booking API", () => {
     expect((await postHold(noEmail, { start: SLOT })).status).toBe(503);
   });
 
+  it("opens booking and callbacks only when the office will be told", async () => {
+    const callback = { firstName: "Alex", phone: "(954) 555-0142", language: "en", topic: "real-estate", idempotencyKey: "cb-office" };
+    // A database and working email, but no office address: nobody at the firm would hear about it.
+    const unheard = demo({ mode: "database", canDeliverEmail: true, canTellOffice: false });
+    expect((await getAvailability(unheard)).body).toMatchObject({ canBook: false, callbacks: false, days: [] });
+    expect((await postHold(unheard, { start: SLOT })).status).toBe(503);
+    expect((await postCallback(unheard, callback)).status).toBe(503);
+    expect(unheard.ledger.callbacks).toHaveLength(0);
+    // With the office address set, both open.
+    const heard = demo({ mode: "database", canDeliverEmail: true, canTellOffice: true });
+    expect((await getAvailability(heard)).body).toMatchObject({ canBook: true, callbacks: true });
+    expect((await postCallback(heard, callback)).status).toBe(200);
+  });
+
   it("never returns the code outside the demo, and fails safely when delivery fails", async () => {
     const sent: string[] = [];
-    const live = { ...demo({ mode: "database", canDeliverEmail: true }), sendCode: async (_to: string, code: string) => void sent.push(code) };
+    const live = { ...demo({ mode: "database", canDeliverEmail: true, canTellOffice: true }), sendCode: async (_to: string, code: string) => void sent.push(code) };
     const ok = await postVerify(live, { email: person.email });
     expect(ok.status).toBe(200);
     expect(ok.body.demoCode).toBeUndefined();

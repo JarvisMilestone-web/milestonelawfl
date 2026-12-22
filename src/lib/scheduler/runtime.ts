@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { INITIAL_CALL, OFFICE } from "./config";
 import { MemoryLedger } from "./ledger";
 import type { Ledger } from "./ledger";
+import { officeEmailFrom } from "./office";
 import { SupabaseLedger } from "./supabase-ledger";
 
 /**
@@ -22,6 +23,8 @@ export interface Runtime {
   secret: string;
   /** Whether a verification code can actually reach the visitor's inbox. */
   canDeliverEmail: boolean;
+  /** Whether the office is emailed about a booking or a callback request. */
+  canTellOffice: boolean;
 }
 
 const store = globalThis as unknown as { __msDemoLedger?: MemoryLedger; __msDemoSecret?: string };
@@ -29,22 +32,33 @@ const store = globalThis as unknown as { __msDemoLedger?: MemoryLedger; __msDemo
 export function getRuntime(env: Record<string, string | undefined> = process.env): Runtime {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, SCHEDULER_SECRET: secret } = env;
   if (url && key && secret) {
+    const canDeliverEmail = Boolean(env.RESEND_API_KEY && env.SCHEDULER_FROM_EMAIL);
     return {
       mode: "database",
       ledger: new SupabaseLedger(url, key),
       secret,
-      canDeliverEmail: Boolean(env.RESEND_API_KEY && env.SCHEDULER_FROM_EMAIL),
+      canDeliverEmail,
+      canTellOffice: canDeliverEmail && officeEmailFrom(env) !== null,
     };
   }
   if (env.NODE_ENV !== "production" || env.SCHEDULER_DEMO === "1") {
     store.__msDemoLedger ??= new MemoryLedger(OFFICE, [INITIAL_CALL]);
     store.__msDemoSecret ??= randomBytes(32).toString("hex");
-    return { mode: "demo", ledger: store.__msDemoLedger, secret: secret ?? store.__msDemoSecret, canDeliverEmail: false };
+    return { mode: "demo", ledger: store.__msDemoLedger, secret: secret ?? store.__msDemoSecret, canDeliverEmail: false, canTellOffice: false };
   }
-  return { mode: "closed", ledger: null, secret: "", canDeliverEmail: false };
+  return { mode: "closed", ledger: null, secret: "", canDeliverEmail: false, canTellOffice: false };
 }
 
-/** Online booking is open only when a visitor can be verified end to end. */
+/**
+ * Online booking is open only when a visitor can be verified end to end and
+ * the office will hear about the call. A booking nobody at the firm is told
+ * about is worse than no booking.
+ */
 export function canBook(runtime: Runtime): boolean {
-  return runtime.mode === "demo" || (runtime.mode === "database" && runtime.canDeliverEmail);
+  return runtime.mode === "demo" || (runtime.mode === "database" && runtime.canDeliverEmail && runtime.canTellOffice);
+}
+
+/** A callback request is taken only where the office will be told about it. */
+export function canTakeCallbacks(runtime: Runtime): boolean {
+  return runtime.mode === "demo" || (runtime.mode === "database" && runtime.canTellOffice);
 }

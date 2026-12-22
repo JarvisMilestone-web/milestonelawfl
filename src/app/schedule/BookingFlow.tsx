@@ -22,6 +22,8 @@ interface Day {
 interface Availability {
   mode: "database" | "demo" | "closed";
   canBook: boolean;
+  /** Whether a callback request will be taken. */
+  callbacks?: boolean;
   timeZone: string;
   durationMin: number;
   /** False until text messages are built; the page then offers email only. */
@@ -575,7 +577,7 @@ export default function BookingFlow() {
                   </li>
                 ))}
               </ul>
-              {avail?.mode !== "closed" && !loadFailed && (
+              {avail?.callbacks === true && !loadFailed && (
                 <button type="button" className={`${linkButton} mt-6`} onClick={openCallback}>Request a callback instead</button>
               )}
             </div>

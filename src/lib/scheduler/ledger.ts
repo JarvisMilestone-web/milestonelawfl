@@ -92,6 +92,33 @@ export interface OutboundNotice {
 
 export type FinishStatus = "sent" | "retry" | "failed" | "cancelled" | "not-found";
 
+/**
+ * What the office is told: a call was booked, moved or cancelled, or someone
+ * asked to be called back. It carries a snapshot taken when that happened, so
+ * staff can act on it without opening anything else.
+ */
+export type OfficeNoticeKind = "booked" | "moved" | "cancelled" | "callback";
+
+export interface OfficeNotice {
+  id: string;
+  kind: OfficeNoticeKind;
+  ref: string;
+  firstName: string;
+  lastName?: string;
+  phone: string;
+  email?: string;
+  language: Language;
+  topic: Topic;
+  /** The call's time. Absent for a callback request. */
+  start?: number;
+  /** For a moved call, the time it had before. */
+  priorStart?: number;
+  attempt: number;
+  createdAt: number;
+}
+
+export type OfficeFinishStatus = "sent" | "retry" | "failed" | "not-found";
+
 /** What the manage link shows. No contact details. */
 export interface AppointmentView {
   ref: string;
@@ -154,6 +181,10 @@ export interface Ledger {
   claimJobs(input: { now: number; limit?: number; ref?: string }): Promise<OutboundNotice[]>;
   /** Record what happened to a taken notice. */
   finishJob(input: { jobId: string; ok: boolean; detail?: string; now: number }): Promise<FinishStatus>;
+  /** Take the notices waiting to be sent to the office, under a lease. */
+  claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]>;
+  /** Record what happened to a taken office notice. */
+  finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus>;
 }
 
 interface Allocation {
@@ -189,6 +220,9 @@ export class MemoryLedger implements Ledger {
   readonly jobs: Job[] = [];
   readonly audit: AuditEntry[] = [];
   readonly callbacks: Array<{ ref: string; firstName: string; phone: string; language: Language; topic: Topic; createdAt: number; status: "open" }> = [];
+
+  /** One entry for every booking, move, cancellation and callback request, for the office. */
+  readonly officeNotices: Array<OfficeNotice & { status: "pending" | "sent" | "failed"; lockedUntil: number | null; lastError?: string }> = [];
 
   /** Test hook: simulate the callback queue being unreachable. */
   failCallbackStorage = false;
@@ -281,6 +315,7 @@ export class MemoryLedger implements Ledger {
     this.adoptHold(holdId, ref);
     this.enqueue(ref, hold.start, contact, now, 1);
     this.audit.push({ at: now, actor: "visitor", action: "confirmed", ref, detail: { start: hold.start, resourceId: hold.resourceId } });
+    this.tellOffice("booked", ref, contact, now, hold.start);
     const result: ConfirmResult = { status: "confirmed", ref, version: 1, start: hold.start, resourceId: hold.resourceId };
     this.idempotency.set(input.idempotencyKey, result);
     return result;
@@ -318,6 +353,7 @@ export class MemoryLedger implements Ledger {
     for (const job of this.pendingJobs(ref)) job.status = "cancelled";
     this.enqueue(ref, hold.start, this.contacts.get(appointment.contactId)!, now, appointment.version);
     this.audit.push({ at: now, actor: "visitor", action: "moved", ref, prior, detail: { start: hold.start, resourceId: hold.resourceId } });
+    this.tellOffice("moved", ref, this.contacts.get(appointment.contactId)!, now, hold.start, prior.start);
     const result: ChangeResult = { status: "moved", ref, version: appointment.version, start: hold.start, resourceId: hold.resourceId };
     this.idempotency.set(input.idempotencyKey, result);
     return result;
@@ -348,6 +384,7 @@ export class MemoryLedger implements Ledger {
       createdAt: now,
     });
     this.audit.push({ at: now, actor: "visitor", action: "cancelled", ref, prior });
+    this.tellOffice("cancelled", ref, this.contacts.get(appointment.contactId)!, now, appointment.start);
     const result: CancelResult = { status: "cancelled", ref, version: appointment.version };
     this.idempotency.set(input.idempotencyKey, result);
     return result;
@@ -368,6 +405,7 @@ export class MemoryLedger implements Ledger {
       status: "open",
     });
     this.audit.push({ at: input.now, actor: "visitor", action: "callback-requested", ref });
+    this.tellOffice("callback", ref, input, input.now);
     const result = { ref };
     this.idempotency.set(input.idempotencyKey, result);
     return result;
@@ -447,6 +485,83 @@ export class MemoryLedger implements Ledger {
     }
     job.lockedUntil = input.now + 2 ** job.attempts * 60_000; // back off 2, 4, 8, 16 minutes
     return "retry";
+  }
+
+  // ---- telling the office ---------------------------------------------------
+
+  async claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]> {
+    const limit = Math.max(1, Math.min(input.limit ?? 20, 50));
+    const due = this.officeNotices
+      .filter((n) => n.status === "pending" && (n.lockedUntil === null || n.lockedUntil <= input.now))
+      .slice(0, limit);
+    return due.map((n) => {
+      n.attempt += 1;
+      n.lockedUntil = input.now + JOB_LEASE_MS;
+      return {
+        id: n.id,
+        kind: n.kind,
+        ref: n.ref,
+        firstName: n.firstName,
+        lastName: n.lastName,
+        phone: n.phone,
+        email: n.email,
+        language: n.language,
+        topic: n.topic,
+        start: n.start,
+        priorStart: n.priorStart,
+        attempt: n.attempt,
+        createdAt: n.createdAt,
+      };
+    });
+  }
+
+  async finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus> {
+    const notice = this.officeNotices.find((n) => n.id === input.id);
+    if (!notice) return "not-found";
+    if (notice.status !== "pending") return notice.status;
+    if (input.ok) {
+      notice.status = "sent";
+      notice.lockedUntil = null;
+      notice.lastError = undefined;
+      return "sent";
+    }
+    notice.lastError = input.detail?.slice(0, 300);
+    if (notice.attempt >= JOB_MAX_ATTEMPTS) {
+      notice.status = "failed";
+      notice.lockedUntil = null;
+      this.audit.push({ at: input.now, actor: "system", action: "office-notice-failed", ref: notice.ref, detail: { kind: notice.kind, attempts: notice.attempt } });
+      return "failed";
+    }
+    notice.lockedUntil = input.now + 2 ** notice.attempt * 60_000; // back off 2, 4, 8, 16 minutes
+    return "retry";
+  }
+
+  /** Written in the same step as the change it reports, so none can be missed. */
+  private tellOffice(
+    kind: OfficeNoticeKind,
+    ref: string,
+    who: { firstName: string; lastName?: string; phone: string; email?: string; language: Language; topic: Topic },
+    now: number,
+    start?: number,
+    priorStart?: number,
+  ): void {
+    this.officeNotices.push({
+      id: this.id("o"),
+      kind,
+      ref,
+      firstName: who.firstName,
+      lastName: who.lastName,
+      phone: who.phone,
+      email: who.email,
+      language: who.language,
+      topic: who.topic,
+      start,
+      priorStart,
+      attempt: 0,
+      createdAt: now,
+      status: "pending",
+      lockedUntil: null,
+    });
   }
 
   // ---- staff operations ---------------------------------------------------

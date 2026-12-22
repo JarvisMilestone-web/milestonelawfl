@@ -10,9 +10,12 @@ import type {
   HoldResult,
   JobKind,
   Ledger,
+  OfficeFinishStatus,
+  OfficeNotice,
+  OfficeNoticeKind,
   OutboundNotice,
 } from "./ledger";
-import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Weekday } from "./types";
+import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic, Weekday } from "./types";
 
 /**
  * The production ledger: the same operations as MemoryLedger, run as Postgres
@@ -255,6 +258,50 @@ export class SupabaseLedger implements Ledger {
       attempt: row.attempt,
       queuedAt: Date.parse(row.queued_at),
     }));
+  }
+
+  async claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]> {
+    const rows = await this.rpc<
+      Array<{
+        id: string;
+        kind: OfficeNoticeKind;
+        ref: string;
+        first_name: string;
+        last_name?: string | null;
+        phone: string;
+        email?: string | null;
+        language: Language;
+        topic: Topic;
+        starts_at?: string | null;
+        prior_starts_at?: string | null;
+        attempt: number;
+        created_at: string;
+      }>
+    >("sched_claim_office_notices", { p_limit: input.limit ?? 20 });
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      ref: row.ref,
+      firstName: row.first_name,
+      lastName: row.last_name ?? undefined,
+      phone: row.phone,
+      email: row.email ?? undefined,
+      language: row.language,
+      topic: row.topic,
+      start: row.starts_at ? Date.parse(row.starts_at) : undefined,
+      priorStart: row.prior_starts_at ? Date.parse(row.prior_starts_at) : undefined,
+      attempt: row.attempt,
+      createdAt: Date.parse(row.created_at),
+    }));
+  }
+
+  async finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus> {
+    const row = await this.rpc<{ status: OfficeFinishStatus }>("sched_finish_office_notice", {
+      p_id: input.id,
+      p_ok: input.ok,
+      p_detail: input.detail ?? null,
+    });
+    return row.status;
   }
 
   async finishJob(input: { jobId: string; ok: boolean; detail?: string; now: number }): Promise<FinishStatus> {
