@@ -1,137 +1,160 @@
 import type { Metadata } from "next";
-import {
-  Building2,
-  FileSearch,
-  FileText,
-  HeartHandshake,
-  KeyRound,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { Building2, Calculator, FileSearch, KeyRound, Phone } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
+import FeeList from "@/components/FeeList";
+import Photo from "@/components/Photo";
+import { JsonLd, PageHero, RowLink } from "@/components/ui";
+import { SITE, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Real Estate Law — Muroff, Milestone & Milestone, P.A.",
+  title: "Real estate law",
   description:
-    "Real estate law services in Broward and Miami-Dade: residential closings, commercial transactions, deed transfers, contract review, Lady Bird Deeds, and title examination.",
+    "Florida real estate attorneys for purchases, sales, deeds and commercial property in Broward and Miami-Dade. Published deed fees. Call the office if a deadline is close.",
 };
 
-const services = [
-  { title: "Residential Closings", desc: "Seamless closing coordination for home purchases and sales, ensuring all documents are properly executed and recorded.", Icon: KeyRound },
-  { title: "Commercial Transactions", desc: "Legal support for commercial property purchases, sales, and leasing — protecting your business investments.", Icon: Building2 },
-  { title: "Deed Transfers", desc: "Quitclaim Deeds, Warranty Deeds, Gift Deeds — we handle all types of property title transfers with precision.", Icon: FileText },
-  { title: "Lady Bird Deeds", desc: "Enhanced life estate deeds that allow property to pass to beneficiaries automatically upon death, avoiding probate.", Icon: HeartHandshake },
-  { title: "Contract Review", desc: "Thorough review and negotiation of purchase agreements, lease contracts, and other real estate documents.", Icon: FileSearch },
-  { title: "Title Examination", desc: "Comprehensive title searches to identify liens, encumbrances, and defects before you close on a property.", Icon: Search },
+const deedTypes = [
+  { name: "Quitclaim deed", body: "Passes whatever interest the signer holds, with no promise about the title." },
+  { name: "Warranty deed", body: "Passes the property with the seller's promise that the title is good." },
+  { name: "Lady Bird deed", body: "You keep control for life and name who receives the property afterwards." },
+  { name: "Deed into trust", body: "Moves a property you own into your revocable living trust." },
 ];
 
 export default function RealEstateLawPage() {
   return (
     <>
-      {/* Page hero */}
-      <section className="section-navy relative overflow-hidden py-24 md:py-28">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative text-center">
-          <span className="badge-gold mb-6">
-            <Sparkles size={12} aria-hidden />
-            Real Estate Law
-          </span>
-          <h1 className="font-serif text-4xl text-white md:text-6xl">Real Estate Law</h1>
-          <p className="lede mx-auto mt-5 max-w-2xl">
-            From residential closings to commercial transactions — comprehensive real estate legal services throughout Broward and Miami-Dade.
-          </p>
-        </div>
-      </section>
+      <div className="page-warm">
+        <PageHero
+          eyebrow={["Real estate law"]}
+          title={
+            <>
+              A contract on <em>your desk?</em>
+            </>
+          }
+          lede="Buying, selling or changing ownership in Florida starts with the right conversation."
+        />
 
-      {/* Intro + services */}
-      <section className="section-cream py-20 md:py-24">
-        <div className="container-site">
-          <div className="mx-auto mb-16 max-w-3xl text-center">
-            <p className="lede">
-              Whether you&apos;re buying your first home, selling commercial property, or transferring a deed to a family member, our attorneys bring decades of real estate expertise to every transaction. We handle matters throughout Broward and Miami-Dade counties, ensuring every detail is managed with care and precision.
+        <div className="container-site grid gap-6 pb-16 lg:grid-cols-2 lg:gap-8 lg:pb-24">
+          <section className="panel-navy panel-pad" aria-labelledby="urgent">
+            <p className="eyebrow">Time sensitive</p>
+            <h2 id="urgent" className="mt-3 font-serif text-[2.5rem] leading-[1.05] sm:text-[3.1rem]">
+              Is a signature or response due soon?
+            </h2>
+            <p className="lede mt-5">
+              Call the office now. An appointment request does not preserve your rights or extend a deadline.
+            </p>
+            <a href={`tel:${SITE.phones.broward.tel}`} className="btn-gold mt-8">
+              {SITE.phones.broward.display}
+              <Phone size={18} aria-hidden />
+            </a>
+            <p className="mt-8 text-white/75">
+              {SITE.phones.miamiDade.area}{" "}
+              <a href={`tel:${SITE.phones.miamiDade.tel}`} className="ml-2 text-white no-underline hover:text-gold-300">
+                {SITE.phones.miamiDade.display}
+              </a>
+            </p>
+          </section>
+
+          <section className="panel panel-pad" aria-labelledby="discuss">
+            <h2 id="discuss" className="title-lg">
+              What would you like to discuss?
+            </h2>
+            <div className="mt-4">
+              <RowLink href="/schedule/?topic=real-estate" icon={FileSearch} title="A purchase or sale" sub="Contract, representation or dispute" />
+              <RowLink href="#deeds" icon={KeyRound} title="Change an owner" sub="Gift, transfer or deed questions" />
+              <RowLink href="/schedule/?topic=real-estate" icon={Building2} title="Commercial property" sub="Diligence or a closing question" />
+              <RowLink
+                href={`${SITE.titleSite}/closing-cost-calculator`}
+                icon={Calculator}
+                title="Estimate closing costs"
+                sub="Open a separate Title tool without sharing details"
+                external
+              />
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section id="deeds" className="scroll-mt-28 bg-white py-16 sm:py-20 lg:py-24" aria-labelledby="deeds-title">
+        <div className="container-site grid gap-10 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <p className="eyebrow">Deeds and transfers</p>
+            <h2 id="deeds-title" className="display mt-5 !text-[clamp(2.2rem,4vw,3.4rem)]">
+              Four deeds, <em>four different jobs.</em>
+            </h2>
+            <dl className="mt-6">
+              {deedTypes.map((d) => (
+                <div key={d.name} className="row items-start">
+                  <div className="min-w-0 flex-1">
+                    <dt className="row-title">{d.name}</dt>
+                    <dd className="row-sub">{d.body}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-6 text-[0.97rem] leading-relaxed text-ink-500">
+              Which deed suits a transfer depends on the property, the people and the plan behind it. Signing a deed and
+              recording it are separate events; ask which record will confirm the change.
             </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {services.map(({ title, desc, Icon }) => (
-              <div key={title} className="card card-hover p-8">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold-500/25 bg-gold-500/10 text-gold-600">
-                  <Icon size={22} aria-hidden />
-                </span>
-                <h3 className="mt-5 font-serif text-2xl text-navy-800">{title}</h3>
-                <p className="mt-3 leading-relaxed text-ink-500">{desc}</p>
-              </div>
-            ))}
+          <div className="panel panel-pad self-start">
+            <p className="eyebrow">Published flat fees</p>
+            <h3 className="title-lg mt-3">Deed fees</h3>
+            <div className="mt-4">
+              <FeeList ids={["deed", "lady-bird-deed", "deed-into-trust", "title-search"]} />
+            </div>
+            <p className="mt-5 text-sm leading-relaxed text-ink-500">
+              Recording charges and documentary stamp tax are paid to the county and the state and are separate from the
+              firm&apos;s fee.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Pricing — dark flagship section */}
-      <section className="section-navy relative overflow-hidden py-24">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h3 className="font-serif text-3xl text-white md:text-4xl">Real Estate &amp; Deed Pricing</h3>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
-          </div>
-
-          <div className="mx-auto max-w-2xl space-y-4">
-            {[
-              ["Deed (QCD, Warranty, Gift)", "$325 + recording", "Stand-alone: $395 + recording"],
-              ["Lady Bird Deed", "$350 + recording", "Stand-alone: $395 + recording"],
-              ["Deed into Trust", "$400–$495 + recording", ""],
-              ["Title Search", "$175 + client costs", ""],
-            ].map(([name, price, note]) => (
-              <div key={name} className="card-navy flex flex-col justify-between p-6 sm:flex-row sm:items-center">
-                <div>
-                  <p className="font-semibold text-white">{name}</p>
-                  {note && <p className="mt-1 text-sm text-white/55">{note}</p>}
-                </div>
-                <p className="mt-3 shrink-0 font-serif text-xl text-gold-300 sm:mt-0 sm:pl-6">{price}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Photo section */}
-      <section className="bg-ivory-200 py-20 md:py-24">
-        <div className="container-site grid items-center gap-12 md:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl border border-gold-500/25 shadow-card-hover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/family-6.png"
-              alt="Family completing real estate closing with South Florida attorneys"
-              className="h-auto w-full object-cover"
+      <section className="bg-ivory-200/70 py-16 sm:py-20 lg:py-24" aria-labelledby="who-does-what">
+        <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+          <div className="overflow-hidden rounded-4xl shadow-card">
+            <Photo
+              name="family-7"
+              alt="A family gathered together on a sofa at home"
+              sizes="(min-width: 1024px) 40rem, 100vw"
+              className="aspect-[4/3] h-full w-full object-cover"
             />
           </div>
           <div>
-            <h2 className="font-serif text-4xl text-navy-800">Closings Done Right</h2>
-            <div className="mt-6 hairline-gold w-24" />
-            <p className="mt-6 leading-relaxed text-ink-500">
-              Whether you&apos;re buying your first home or transferring property to the next generation, our attorneys ensure every closing is handled with precision, care, and full legal protection.
-            </p>
-            <p className="mt-4 leading-relaxed text-ink-500">
-              With decades of experience in Broward and Miami-Dade real estate, we&apos;ve seen it all — and we&apos;re here to make sure your transaction goes smoothly from contract to keys.
-            </p>
-            <a href="/schedule/" className="btn-gold mt-8">Schedule Free Consultation</a>
+            <p className="eyebrow">Two companies</p>
+            <h2 id="who-does-what" className="display mt-5 !text-[clamp(2.2rem,4vw,3.4rem)]">
+              Who does <em>what.</em>
+            </h2>
+            <div className="prose-site mt-6">
+              <p>
+                <strong className="font-semibold text-navy-900">The law firm</strong> represents you: it reviews and
+                negotiates a contract, prepares a deed and advises you on the transaction.
+              </p>
+              <p>
+                <strong className="font-semibold text-navy-900">{SITE.titleCompany}</strong> is a separate company. It
+                searches the title, issues title insurance, holds escrow and conducts the closing.
+              </p>
+              <p>You may use either one on its own, and you may choose any title company.</p>
+            </div>
+            <a href={SITE.titleSite} rel="noopener" className="btn-ghost mt-7">
+              Visit Milestone Title separately
+            </a>
           </div>
         </div>
       </section>
 
       <CTABanner />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Service",
-            name: "Real Estate Law",
-            provider: { "@type": "LegalService", name: "Muroff, Milestone & Milestone, P.A." },
-            description: "Real estate law services including closings, deed transfers, contract review, and title examination.",
-            areaServed: ["Broward County", "Miami-Dade County"],
-          }),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: "Real estate law",
+          provider: { "@id": `${SITE_URL}/#firm` },
+          description: "Legal representation for Florida purchases, sales and commercial property, and preparation of quitclaim, warranty, Lady Bird and trust deeds.",
+          areaServed: ["Broward County", "Miami-Dade County"],
+          url: `${SITE_URL}/real-estate-law/`,
         }}
       />
     </>

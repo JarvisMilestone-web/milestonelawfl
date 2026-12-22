@@ -3,14 +3,17 @@
 @tailwind utilities;
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Muroff, Milestone & Milestone — premium design system
-   Ported from the MilestoneTitleFL.com system: deep navy · ivory · warm
-   gold · slate · coastal accents. Instrument Serif + Inter.
+   Muroff, Milestone & Milestone: design system
+   Deep navy, ivory and warm gold, shared with MilestoneTitleFL.com.
+   Instrument Serif for display, Inter for everything a visitor reads.
+   A warm public site; the technical look (grids, teal line work) is kept
+   for the tools that earn it.
    ───────────────────────────────────────────────────────────────────────── */
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -20,6 +23,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -27,32 +31,48 @@
     @apply bg-ivory-100 text-ink-900 font-sans antialiased;
     text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     @apply font-serif font-normal;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
   }
   ::selection {
-    background: #d4b85a;
+    background: #e3c56a;
     color: #081527;
   }
   :focus-visible {
     outline: 2px solid #b8942e;
-    outline-offset: 2px;
-    border-radius: 2px;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  [hidden] {
+    display: none !important;
   }
 }
 
 @layer components {
   .container-site {
-    @apply max-w-7xl mx-auto px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[82rem] px-5 sm:px-8 lg:px-12;
   }
 
-  /* Navy sections — radial gold/coastal glow, matching the title platform */
+  /* ── Surfaces ───────────────────────────────────────────────────────── */
+
+  /* The warm ivory page: a soft light from the top-left corner. */
+  .page-warm {
+    background:
+      radial-gradient(1100px 520px at 0% 0%, #f3ecdf 0%, rgb(243 236 223 / 0) 62%),
+      radial-gradient(900px 480px at 100% 12%, rgb(246 236 214 / 0.55) 0%, rgb(246 236 214 / 0) 60%),
+      #fbfaf7;
+  }
+
+  /* Navy sections: a deep field that warms toward sea-teal at one corner. */
   .section-navy {
     background:
-      radial-gradient(1200px 500px at 85% -10%, rgb(184 148 46 / 0.14), transparent 60%),
-      radial-gradient(900px 420px at -10% 110%, rgb(61 126 166 / 0.12), transparent 55%),
-      linear-gradient(180deg, #081527, #0b1a2e);
+      radial-gradient(1100px 520px at 88% 108%, rgb(34 118 108 / 0.3), transparent 62%),
+      radial-gradient(900px 420px at 8% -12%, rgb(184 148 46 / 0.1), transparent 58%),
+      linear-gradient(160deg, #060d1a 0%, #0b1a2e 46%, #10283f 100%);
     @apply text-white;
   }
   .section-navy-light {
@@ -65,62 +85,148 @@
     @apply bg-ivory-200;
   }
 
-  /* Survey-grid hero texture (plat-map motif) */
+  /* Survey grid: the plat-map texture, used sparingly. */
   .survey-grid {
     background-image:
-      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+      linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
     background-size: 44px 44px;
     mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 30%, transparent 75%);
   }
 
+  /* ── Type ───────────────────────────────────────────────────────────── */
+
   .eyebrow {
-    @apply font-sans text-xs font-semibold uppercase text-gold-500;
-    letter-spacing: 0.18em;
+    @apply font-sans text-[0.78rem] font-bold uppercase text-gold-700;
+    letter-spacing: 0.2em;
   }
-  .section-navy .eyebrow {
+  .section-navy .eyebrow,
+  .panel-navy .eyebrow,
+  .on-dark .eyebrow {
     @apply text-gold-300;
   }
-  .lede {
-    @apply text-lg leading-relaxed text-ink-500;
-  }
-  .section-navy .lede {
-    color: rgb(255 255 255 / 0.72);
+  .eyebrow .sep {
+    @apply mx-3 font-normal opacity-70;
   }
 
-  /* Buttons — gradient gold with navy text, per the flagship system */
+  .display {
+    @apply font-serif text-navy-900;
+    font-size: clamp(2.6rem, 5.4vw, 4.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+  }
+  .display em,
+  .accent {
+    @apply italic text-gold-600;
+  }
+  .section-navy .display,
+  .on-dark .display {
+    @apply text-white;
+  }
+  .section-navy .display em,
+  .on-dark .display em,
+  .section-navy .accent,
+  .panel-navy .accent,
+  .on-dark .accent {
+    @apply text-gold-300;
+  }
+  .title-lg {
+    @apply font-serif text-navy-900;
+    font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+  }
+  .panel-navy .title-lg,
+  .section-navy .title-lg {
+    @apply text-white;
+  }
+  .lede {
+    @apply text-[1.12rem] leading-relaxed text-ink-500;
+  }
+  .section-navy .lede,
+  .panel-navy .lede {
+    color: rgb(255 255 255 / 0.74);
+  }
+  .prose-site p {
+    @apply leading-relaxed text-ink-700;
+  }
+  .prose-site p + p {
+    @apply mt-4;
+  }
+
+  /* ── Buttons ────────────────────────────────────────────────────────── */
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-7 py-3.5 font-sans text-[0.98rem] font-semibold no-underline transition-all duration-150;
+  }
   .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full font-sans font-semibold text-[0.95rem] text-navy-900 transition-all duration-150 no-underline whitespace-nowrap;
-    background: linear-gradient(180deg, #c9a83e, #b8942e);
-    box-shadow: 0 8px 20px -8px rgb(184 148 46 / 0.55);
+    @apply btn text-navy-900 shadow-gold;
+    background: linear-gradient(135deg, #efd783 0%, #dcb955 46%, #cfa63c 100%);
   }
   .btn-gold:hover {
-    background: linear-gradient(180deg, #d4b85a, #c9a83e);
-    box-shadow: 0 10px 26px -8px rgb(184 148 46 / 0.7);
+    background: linear-gradient(135deg, #f4e09a 0%, #e3c56a 46%, #d6ae45 100%);
+    transform: translateY(-1px);
   }
   .btn-gold:active {
-    transform: translateY(1px);
+    transform: translateY(0);
   }
+  .btn-gold[disabled],
+  .btn-gold[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50 shadow-none;
+    transform: none;
+  }
+  /* Outline on dark */
   .btn-gold-outline {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full border font-sans font-semibold text-[0.95rem] transition-colors duration-150 no-underline whitespace-nowrap;
-    border-color: rgb(255 255 255 / 0.35);
-    color: #fff;
+    @apply btn border text-white;
+    border-color: rgb(255 255 255 / 0.38);
+    background: rgb(8 21 39 / 0.18);
+    backdrop-filter: blur(6px);
   }
   .btn-gold-outline:hover {
-    border-color: rgb(255 255 255 / 0.8);
-    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.85);
+    background: rgb(255 255 255 / 0.1);
   }
   .btn-navy {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-navy-800 text-white font-sans font-semibold text-[0.95rem] transition-colors duration-150 no-underline whitespace-nowrap hover:bg-navy-600;
+    @apply btn bg-navy-800 text-white hover:bg-navy-600;
   }
-  .btn-outline-dark {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full border border-navy-800/25 text-navy-800 font-sans font-semibold text-[0.95rem] transition-colors duration-150 no-underline whitespace-nowrap hover:border-navy-800 hover:bg-navy-900/5;
+  /* Outline on light */
+  .btn-outline-dark,
+  .btn-ghost {
+    @apply btn border border-navy-900/20 bg-white text-navy-900 hover:border-navy-900/60;
+  }
+  .btn-sm {
+    @apply px-5 py-2.5 text-sm;
+  }
+  .link-quiet {
+    @apply font-semibold text-navy-900 underline decoration-navy-900/40 decoration-1 underline-offset-4 transition-colors hover:decoration-gold-500;
+  }
+  .on-dark .link-quiet,
+  .panel-navy .link-quiet,
+  .section-navy .link-quiet {
+    @apply text-white decoration-white/40;
   }
 
-  /* Cards */
+  /* ── Panels and cards ───────────────────────────────────────────────── */
+
+  .panel {
+    @apply rounded-4xl border bg-white shadow-card;
+    border-color: rgb(8 21 39 / 0.1);
+  }
+  .panel-navy {
+    @apply rounded-4xl border text-white shadow-card;
+    border-color: rgb(255 255 255 / 0.1);
+    background:
+      radial-gradient(720px 420px at 96% 104%, rgb(34 118 108 / 0.42), transparent 62%),
+      linear-gradient(150deg, #071223 0%, #0b1a2e 44%, #123049 100%);
+  }
+  .panel-pad {
+    @apply p-7 sm:p-9 lg:p-11;
+  }
+
+  /* Older class names, kept so every page shares the same surfaces. */
   .card {
-    @apply bg-white rounded-2xl border shadow-card;
-    border-color: rgb(8 21 39 / 0.07);
+    @apply rounded-3xl border bg-white shadow-card;
+    border-color: rgb(8 21 39 / 0.1);
   }
   .card-hover {
     transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
@@ -128,34 +234,133 @@
   .card-hover:hover {
     transform: translateY(-3px);
     @apply shadow-card-hover;
-    border-color: rgb(184 148 46 / 0.35);
+    border-color: rgb(184 148 46 / 0.4);
   }
   .card-navy {
-    background: linear-gradient(180deg, #12253f, #0b1a2e);
-    border: 1px solid rgb(255 255 255 / 0.08);
-    @apply rounded-2xl text-white;
+    @apply rounded-3xl border text-white;
+    border-color: rgb(255 255 255 / 0.1);
+    background:
+      radial-gradient(620px 360px at 96% 104%, rgb(34 118 108 / 0.36), transparent 62%),
+      linear-gradient(150deg, #071223 0%, #0b1a2e 44%, #123049 100%);
   }
 
+  /* A row inside a panel: icon tile, two lines of text, a chevron. */
+  .row {
+    @apply flex items-center gap-5 py-5 no-underline;
+  }
+  .row + .row {
+    border-top: 1px solid rgb(8 21 39 / 0.1);
+  }
+  .panel-navy .row + .row,
+  .on-dark .row + .row {
+    border-top-color: rgb(255 255 255 / 0.12);
+  }
+  .row-title {
+    @apply block text-[1.06rem] font-semibold leading-snug text-navy-900;
+  }
+  .row-sub {
+    @apply mt-0.5 block text-[0.97rem] leading-snug text-ink-500;
+  }
+  .panel-navy .row-title,
+  .on-dark .row-title {
+    @apply text-white;
+  }
+  .panel-navy .row-sub,
+  .on-dark .row-sub {
+    color: rgb(255 255 255 / 0.7);
+  }
+  a.row .row-chevron,
+  button.row .row-chevron {
+    transition: transform 160ms ease;
+  }
+  a.row:hover .row-chevron,
+  button.row:hover .row-chevron {
+    transform: translateX(4px);
+  }
+  a.row:hover .row-title,
+  button.row:hover .row-title {
+    @apply text-gold-700;
+  }
+  .panel-navy a.row:hover .row-title,
+  .on-dark a.row:hover .row-title,
+  .panel-navy button.row:hover .row-title {
+    @apply text-gold-300;
+  }
+
+  .tile {
+    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gold-100 text-gold-700;
+  }
+  .panel-navy .tile,
+  .on-dark .tile,
+  .tile-dark {
+    background: rgb(255 255 255 / 0.07);
+    @apply text-teal-300;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+
+  /* ── Notices, chips, badges ─────────────────────────────────────────── */
+
+  .notice-amber {
+    @apply rounded-2xl bg-amber-100 px-6 py-5 text-[1.02rem] text-amber-800;
+  }
+  .notice-teal {
+    @apply rounded-2xl bg-teal-100 px-6 py-5 text-[1.02rem] text-teal-700;
+  }
+  .chip {
+    @apply inline-flex items-center gap-2 rounded-full border border-navy-900/20 bg-white px-5 py-2.5 text-[0.95rem] font-semibold text-navy-900 transition-colors;
+  }
+  .chip:hover {
+    @apply border-navy-900/60;
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"],
+  .chip-on {
+    @apply border-navy-900 bg-navy-900 text-white;
+  }
   .badge-gold {
     @apply inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold uppercase;
     letter-spacing: 0.08em;
-    border: 1px solid rgb(184 148 46 / 0.4);
-    color: #e6d391;
+    border: 1px solid rgb(184 148 46 / 0.45);
+    color: #efdc9a;
     background: rgb(184 148 46 / 0.14);
+  }
+  .badge-teal {
+    @apply inline-flex items-center rounded-full bg-teal-100 px-3.5 py-1.5 text-sm font-semibold text-teal-700;
+  }
+  .kbd {
+    @apply inline-flex items-center rounded-md border border-navy-900/15 bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-ink-500;
   }
 
   .hairline-gold {
     height: 1px;
     background: linear-gradient(90deg, transparent, rgb(184 148 46 / 0.6), transparent);
   }
+  .rule-gold {
+    @apply block h-[3px] w-24 rounded-full;
+    background: linear-gradient(90deg, #e3c56a, #b8942e);
+  }
+
+  /* Form fields */
+  .field {
+    @apply w-full rounded-2xl border bg-white px-4 py-3.5 text-[1rem] text-ink-900 transition-colors;
+    border-color: rgb(8 21 39 / 0.18);
+  }
+  .field:hover {
+    border-color: rgb(8 21 39 / 0.4);
+  }
+  .field:focus-visible {
+    outline: 2px solid #b8942e;
+    outline-offset: 1px;
+    border-radius: 1rem;
+  }
 
   /* FAQ details/summary */
   .faq-item {
-    @apply bg-white rounded-2xl border overflow-hidden;
-    border-color: rgb(8 21 39 / 0.08);
+    @apply overflow-hidden rounded-2xl border bg-white;
+    border-color: rgb(8 21 39 / 0.1);
   }
   .faq-item summary {
-    @apply cursor-pointer flex items-center justify-between gap-4 px-5 py-4 font-sans font-semibold text-navy-800;
+    @apply flex cursor-pointer items-center justify-between gap-4 px-6 py-5 font-sans text-[1.02rem] font-semibold text-navy-900;
     list-style: none;
   }
   .faq-item summary::-webkit-details-marker {
@@ -163,13 +368,63 @@
   }
   .faq-item summary::after {
     content: "+";
-    @apply text-gold-500 text-xl font-normal leading-none shrink-0;
+    @apply shrink-0 text-xl font-normal leading-none text-gold-600;
     transition: transform 180ms ease;
   }
   .faq-item[open] summary::after {
     transform: rotate(45deg);
   }
   .faq-item[open] {
-    border-color: rgb(184 148 46 / 0.35);
+    border-color: rgb(184 148 46 / 0.4);
+  }
+
+  /* Reveal on first paint, staggered by --d. */
+  .rise {
+    animation: rise 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* Printing: the agenda and the fee scope are made to be carried to a call. */
+@media print {
+  header,
+  footer,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .panel,
+  .panel-navy,
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .panel-navy {
+    background: #fff !important;
+    color: #131c2b !important;
+    border-color: rgb(8 21 39 / 0.25) !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

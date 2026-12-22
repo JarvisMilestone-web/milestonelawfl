@@ -1,123 +1,161 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight, Languages, Scale } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
+import { JsonLd, PageHero, RowFact } from "@/components/ui";
+import { SITE, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Our Attorneys — Muroff, Milestone & Milestone, P.A.",
+  title: "Attorneys",
   description:
-    "Meet the attorneys and team at Muroff, Milestone & Milestone. Over 45 years of combined experience in estate planning, real estate law, and title services.",
+    "Meet the attorneys and staff of Muroff, Milestone & Milestone in Hallandale Beach: Neil Alan Milestone and Jan Muroff Milestone, members of The Florida Bar, serving South Florida since 1980.",
 };
 
-const team = [
+const attorneys = [
   {
+    initials: "NM",
     name: "Neil Alan Milestone, Esq.",
-    bar: "FL Bar #309966",
-    role: "Partner — Real Estate Law, Probate, Trusts & Real Property",
-    years: "45+ years experience • Licensed since 1980",
-    bio: "Neil has guided South Florida families through estate planning, probate, and real estate transactions for over four decades. A graduate of Florida State University College of Law, Neil brings meticulous attention to detail and a genuine commitment to protecting each client's legacy.",
+    title: "Partner",
+    bar: "Florida Bar No. 309966",
+    focus: "Real estate law, probate, trusts and real property",
+    facts: ["Licensed in Florida since 1980", "Florida State University College of Law"],
+    bio: "Neil has worked with South Florida families on estate plans, probate and real estate transactions for more than four decades.",
   },
   {
+    initials: "JM",
     name: "Jan Muroff Milestone, Esq.",
-    bar: "FL Bar #309958",
-    role: "Partner — Estate Planning & Real Estate",
-    years: "40+ years experience",
-    bio: "Jan combines deep expertise in estate planning and real estate law with a personal approach that has made her a trusted advisor to generations of South Florida families. Her bilingual capabilities and breadth of experience make her an invaluable guide through life's most important legal decisions.",
+    title: "Partner",
+    bar: "Florida Bar No. 309958",
+    focus: "Estate planning and real estate",
+    facts: ["More than 40 years in practice"],
+    bio: "Jan has advised generations of South Florida families on estate planning and real estate, with a personal approach to each matter.",
   },
+];
+
+const staff = [
   {
-    name: "Melvin I. Muroff",
-    bar: "Founding Partner & Legacy",
-    role: "73 Years General Practice",
-    years: "The name behind the firm",
-    bio: "The firm bears the Muroff name in honor of Melvin I. Muroff, a legendary South Florida attorney whose 73 years of dedicated general practice established the foundation upon which Muroff, Milestone & Milestone was built. Melvin's commitment to community, integrity, and accessible legal counsel remains the firm's guiding principle today.",
-  },
-  {
+    initials: "TT",
     name: "Tetyana Tyshchenko",
-    bar: "",
-    role: "Legal Secretary, Paralegal & Title Processor • Office Manager, Milestone Title",
-    years: "Fluent in Russian and Ukrainian",
-    bio: "Tetyana is the operational backbone of the firm and Milestone Title. Her expertise in legal document processing, title work, and client communications — combined with her fluency in Russian and Ukrainian — makes her an essential resource for South Florida's diverse communities.",
+    role: "Legal secretary and paralegal",
+    note: "Speaks Russian and Ukrainian. Also office manager at Milestone Title, a separate company.",
   },
   {
+    initials: "EM",
     name: "Eric Milestone",
-    bar: "",
-    role: "Director of Marketing & Client Acquisition",
-    years: "Driving growth and client experience",
-    bio: "Eric leads the firm's marketing strategy and client acquisition efforts, ensuring that families across South Florida can easily find and access the legal services they need. His focus on client experience and modern outreach has been instrumental in connecting the firm with the next generation of clients.",
+    role: "Director of marketing and client acquisition",
+    note: "Makes sure families can find the firm and reach a person quickly.",
   },
 ];
 
 export default function AttorneysPage() {
   return (
     <>
-      {/* Hero */}
-      <section className="section-navy relative overflow-hidden py-24 md:py-28">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative text-center">
-          <span className="badge-gold">Our Team</span>
-          <h1 className="mt-6 font-serif text-4xl md:text-6xl text-white">Meet the Attorneys</h1>
-          <p className="lede mx-auto mt-5 max-w-2xl">
-            A team with deep roots in South Florida — committed to protecting your family and your future.
-          </p>
-        </div>
-      </section>
+      <div className="page-warm">
+        <PageHero
+          eyebrow={["Attorneys", `Since ${SITE.since}`]}
+          title={
+            <>
+              Know who will <em>answer.</em>
+            </>
+          }
+          lede="Two attorneys, a small staff and one office in Hallandale Beach. Every plan is reviewed and signed with a licensed Florida attorney."
+        />
 
-      {/* Team grid */}
-      <section className="section-cream py-20 md:py-24">
-        <div className="container-site">
-          <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-2">
-            {team.map((t) => (
-              <div key={t.name} className="card card-hover flex flex-col items-center p-8 text-center">
-                {/* Avatar */}
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-gold-500/40 bg-ivory-200">
-                  <span className="font-serif text-xl font-bold text-navy-800">
-                    {t.name.split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
-                  </span>
+        <div className="container-site grid gap-6 pb-10 lg:grid-cols-2 lg:gap-8">
+          {attorneys.map((a) => (
+            <article key={a.initials} className="panel panel-pad" aria-labelledby={`att-${a.initials}`}>
+              <div className="flex items-start gap-5">
+                <span aria-hidden className="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-full bg-gold-100 font-serif text-[1.7rem] text-navy-900">
+                  {a.initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="eyebrow">{a.title}</p>
+                  <h2 id={`att-${a.initials}`} className="mt-1.5 font-serif text-[2rem] leading-tight text-navy-900">
+                    {a.name}
+                  </h2>
+                  <p className="mt-2">
+                    <span className="badge-teal">{a.bar}</span>
+                  </p>
                 </div>
-
-                {/* Name */}
-                <h2 className="font-serif text-xl text-navy-800">{t.name}</h2>
-
-                {/* Bar badge */}
-                {t.bar && (
-                  <span className="mt-1.5 inline-block rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-600">
-                    {t.bar}
-                  </span>
-                )}
-
-                {/* Role */}
-                <p className="mt-3 text-sm font-semibold text-navy-700">{t.role}</p>
-                <p className="mt-1 text-xs text-ink-400">{t.years}</p>
-
-                {/* Bio */}
-                <p className="mt-4 text-sm leading-relaxed text-ink-500">{t.bio}</p>
               </div>
-            ))}
-          </div>
+              <p className="mt-6 text-[1.05rem] font-semibold text-navy-900">{a.focus}</p>
+              <p className="mt-3 leading-relaxed text-ink-500">{a.bio}</p>
+              <ul className="mt-5 space-y-1.5 text-[0.97rem] text-ink-700">
+                {a.facts.map((f) => (
+                  <li key={f} className="flex gap-2.5">
+                    <span aria-hidden className="mt-[0.6rem] h-1.5 w-1.5 shrink-0 rounded-full bg-gold-500" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+
+        <div className="container-site grid gap-6 pb-16 lg:grid-cols-2 lg:gap-8 lg:pb-24">
+          <section className="panel panel-pad" aria-labelledby="staff">
+            <h2 id="staff" className="title-lg">
+              The people beside them
+            </h2>
+            <ul className="mt-4">
+              {staff.map((s) => (
+                <li key={s.initials} className="row items-start">
+                  <span aria-hidden className="tile !h-14 !w-14 !rounded-full font-serif text-[1.25rem] text-navy-900">
+                    {s.initials}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="row-title">{s.name}</span>
+                    <span className="row-sub">{s.role}</span>
+                    <span className="row-sub">{s.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel-navy panel-pad" aria-labelledby="language">
+            <p className="eyebrow">Language support</p>
+            <h2 id="language" className="title-lg mt-3">
+              Help in your language. Advice from an attorney.
+            </h2>
+            <div className="mt-4">
+              <RowFact icon={Languages} title="English, Spanish, Russian and Ukrainian" sub="Ask when you book and we confirm who is available for your call" />
+              <RowFact icon={Scale} title="Legal advice comes from the attorneys" sub="Staff help with conversation and documents, not with legal judgment" />
+            </div>
+            <Link href="/schedule/" className="btn-gold mt-7">
+              Book a free call
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+          </section>
+        </div>
+      </div>
+
+      <section className="bg-white py-16 sm:py-20" aria-labelledby="name">
+        <div className="container-site max-w-4xl">
+          <p className="eyebrow">The name on the door</p>
+          <h2 id="name" className="display mt-5 !text-[clamp(2.2rem,4vw,3.4rem)]">
+            Melvin I. Muroff, <em>founding partner.</em>
+          </h2>
+          <p className="lede mt-6">
+            The firm carries the Muroff name in honor of Melvin I. Muroff, who practiced general law in South Florida for
+            73 years. His view that sound legal counsel should be within a family&apos;s reach still guides the office.
+          </p>
         </div>
       </section>
 
       <CTABanner />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify([
-            {
-              "@context": "https://schema.org",
-              "@type": "Attorney",
-              name: "Neil Alan Milestone",
-              jobTitle: "Partner",
-              worksFor: { "@type": "LegalService", name: "Muroff, Milestone & Milestone, P.A." },
-              description: "Real Estate Law, Probate, Trusts & Real Property attorney with 45+ years experience.",
-            },
-            {
-              "@context": "https://schema.org",
-              "@type": "Attorney",
-              name: "Jan Muroff Milestone",
-              jobTitle: "Partner",
-              worksFor: { "@type": "LegalService", name: "Muroff, Milestone & Milestone, P.A." },
-              description: "Estate Planning & Real Estate attorney with 40+ years experience.",
-            },
-          ]),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": attorneys.map((a) => ({
+            "@type": "Person",
+            name: a.name.replace(", Esq.", ""),
+            jobTitle: "Attorney",
+            worksFor: { "@id": `${SITE_URL}/#firm` },
+            knowsAbout: a.focus,
+            url: `${SITE_URL}/attorneys/`,
+          })),
         }}
       />
     </>

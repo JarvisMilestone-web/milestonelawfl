@@ -1,29 +1,50 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import MobileActionBar from "@/components/MobileActionBar";
+import { INDEXABLE, SITE, SITE_URL } from "@/lib/site";
 
-const inter = Inter({ subsets: ["latin", "cyrillic"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin", "cyrillic"], variable: "--font-inter", display: "swap" });
 const instrumentSerif = Instrument_Serif({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-serif",
   style: ["normal", "italic"],
+  display: "swap",
 });
 
+const description =
+  "Wills, trusts and real estate law in Hallandale Beach, serving South Florida since 1980. Published flat fees, four languages and a free 20-minute call with an attorney.";
+
 export const metadata: Metadata = {
-  title: "Muroff, Milestone & Milestone, P.A. — South Florida Estate Planning & Real Estate Law",
-  description:
-    "Protecting South Florida Families Since 1980. Estate planning, wills, trusts, real estate law, and title services in Hallandale Beach, FL. Free consultations.",
-  metadataBase: new URL("https://milestonelawfl.com"),
-  openGraph: {
-    title: "Muroff, Milestone & Milestone, P.A.",
-    description: "Protecting South Florida Families Since 1980. Estate planning, wills, trusts, real estate law.",
-    url: "https://milestonelawfl.com",
-    siteName: "Muroff, Milestone & Milestone, P.A.",
-    type: "website",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE.shortName} | Wills, trusts and real estate law in South Florida`,
+    template: `%s | ${SITE.shortName}`,
   },
+  description,
+  applicationName: SITE.shortName,
+  alternates: { canonical: "./" },
+  robots: INDEXABLE ? { index: true, follow: true } : { index: false, follow: false },
+  openGraph: {
+    title: SITE.name,
+    description,
+    url: SITE_URL,
+    siteName: SITE.name,
+    type: "website",
+    locale: "en_US",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: `${SITE.shortName}, Attorneys at Law` }],
+  },
+  twitter: { card: "summary_large_image", title: SITE.name, description, images: ["/og.jpg"] },
+  formatDetection: { telephone: true, address: true, email: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#060d1a",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -31,8 +52,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${instrumentSerif.variable}`}>
       <body className="font-sans">
         <Header />
-        <main>{children}</main>
+        <main id="main">{children}</main>
         <Footer />
+        <MobileActionBar />
       </body>
     </html>
   );

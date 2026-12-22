@@ -1,0 +1,181 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { aloneRate, fee, FEES, figure, packageRate, price, priceNote } from "./fees";
+import { QUESTIONS } from "./questions";
+import { buildScope } from "./scope";
+import { search, SEARCH_DEFAULTS, SEARCH_INDEX } from "./search-index";
+import { NAV } from "./site";
+
+/** Every page and component file under src, as [path, text]. */
+function sources(dir: string, out: [string, string][] = []): [string, string][] {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) sources(full, out);
+    else if (/\.tsx$/.test(name)) out.push([full.replace(/\\/g, "/"), readFileSync(full, "utf8")]);
+  }
+  return out;
+}
+
+const pages = [...sources("src/app"), ...sources("src/components")];
+
+describe("fee register", () => {
+  it("names every fee once", () => {
+    const ids = FEES.map((f) => f.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("formats a figure, a range and what is added to it", () => {
+    expect(figure("estate-plan")).toBe("$1,500");
+    expect(figure("deed-into-trust")).toBe("$400–$495");
+    expect(figure("hourly")).toBe("$275/hr");
+    expect(price("deed")).toBe("$325 + recording");
+    expect(price("title-search")).toBe("$175 + client costs");
+    expect(priceNote("poa")).toBe("$225 when added to a package");
+    expect(priceNote("lady-bird-deed")).toBe("$395 + recording on its own");
+    expect(priceNote("will")).toBeNull();
+  });
+
+  it("says a quote is needed when a figure is not settled, and never shows a guess", () => {
+    const unsettled = { ...fee("will"), amount: null };
+    expect(figure(unsettled)).toBe("Quote");
+    expect(price(unsettled)).toBe("Ask for a written quote");
+  });
+
+  it("knows the stand-alone and the add-on rate of each item", () => {
+    expect(aloneRate("deed")).toEqual([395, 395]);
+    expect(packageRate("deed")).toEqual([325, 325]);
+    expect(aloneRate("poa")).toEqual([395, 395]);
+    expect(packageRate("poa")).toEqual([225, 225]);
+    expect(aloneRate("deed-into-trust")).toEqual([400, 495]);
+  });
+
+  it("is the only place a dollar figure is typed", () => {
+    const typed = pages.filter(([, text]) => /\$\d/.test(text)).map(([file]) => file);
+    expect(typed).toEqual([]);
+  });
+});
+
+describe("scope builder", () => {
+  it("adds up documents bought on their own", () => {
+    const scope = buildScope(["will", "poa"]);
+    expect(scope.lines.map((l) => l.id)).toEqual(["will", "poa"]);
+    expect(scope.alone).toEqual({ low: 990, high: 990, recording: false });
+  });
+
+  it("shows the full estate plan beside a will with its companion documents", () => {
+    const scope = buildScope(["will", "poa", "healthcare-poa", "living-will"]);
+    expect(scope.alone.low).toBe(595 + 395 + 395 + 295);
+    expect(scope.packages).toHaveLength(1);
+    expect(scope.packages[0]).toMatchObject({ id: "estate-plan", amount: 1500, low: 1500, high: 1500, extra: [] });
+  });
+
+  it("adds an uncovered item to a package at its add-on rate, with recording noted", () => {
+    const scope = buildScope(["will", "poa", "deed"]);
+    const plan = scope.packages.find((p) => p.id === "estate-plan");
+    expect(plan?.extra.map((e) => [e.id, e.low])).toEqual([["deed", 325]]);
+    expect(plan).toMatchObject({ low: 1825, high: 1825, recording: true });
+    // On their own the deed is charged at its stand-alone rate.
+    expect(scope.alone).toEqual({ low: 595 + 395 + 395, high: 595 + 395 + 395, recording: true });
+  });
+
+  it("does not add a will again to a trust package, which comes with a pour-over will", () => {
+    const scope = buildScope(["trust", "will", "poa"]);
+    const trust = scope.packages.find((p) => p.id === "trust-package");
+    expect(trust?.covered).toEqual(["Last will and testament", "Revocable living trust"]);
+    expect(trust?.extra.map((e) => e.id)).toEqual(["poa"]);
+    expect(trust?.low).toBe(2000 + 225);
+  });
+
+  it("carries a price range through to the total", () => {
+    const scope = buildScope(["deed-into-trust", "trust"]);
+    expect(scope.alone).toEqual({ low: 1750 + 400, high: 1750 + 495, recording: true });
+  });
+
+  it("offers the medical package only when no will is chosen", () => {
+    expect(buildScope(["healthcare-poa", "living-will"]).packages.map((p) => p.id)).toEqual(["living-will-package"]);
+    expect(buildScope(["will", "healthcare-poa", "living-will"]).packages.map((p) => p.id)).toEqual(["estate-plan"]);
+  });
+
+  it("is empty when nothing is ticked", () => {
+    expect(buildScope([])).toEqual({ lines: [], alone: { low: 0, high: 0, recording: false }, packages: [] });
+  });
+});
+
+describe("site search", () => {
+  it("offers the common starting points before anything is typed", () => {
+    expect(search("").map((e) => e.id)).toEqual([...SEARCH_DEFAULTS]);
+  });
+
+  it("finds a page by a word in its title or by what a visitor would call it", () => {
+    expect(search("trust")[0].id).toBe("trusts");
+    expect(search("appointment")[0].id).toBe("book");
+    // "How much" is answered by the question that quotes the figures, with the fees page beside it.
+    expect(search("how much").slice(0, 3).map((e) => e.id)).toEqual(expect.arrayContaining(["q-cost", "fees"]));
+  });
+
+  it("finds a fee with its figure, and a question", () => {
+    const lady = search("lady bird");
+    expect(lady.some((e) => e.id === "fee-lady-bird-deed" && e.title.includes("$350"))).toBe(true);
+    expect(lady.some((e) => e.id === "q-lady-bird")).toBe(true);
+  });
+
+  it("needs every word to match and ignores case and accents", () => {
+    expect(search("WILL couple")[0].id).toBe("fee-will-package-couple");
+    expect(search("zebra crossing")).toEqual([]);
+  });
+
+  it("has no two entries with the same id", () => {
+    const ids = SEARCH_INDEX.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("what the site says", () => {
+  const internal = new Set(
+    sources("src/app")
+      .filter(([file]) => file.endsWith("/page.tsx"))
+      .map(([file]) => file.replace("src/app", "").replace(/page\.tsx$/, "")),
+  );
+
+  it("links only to pages that exist", () => {
+    const linked = new Set<string>();
+    for (const [, text] of pages) for (const m of Array.from(text.matchAll(/href=\{?["`](\/[a-z0-9\-/]*)/g))) linked.add(m[1]);
+    for (const group of NAV) {
+      if (group.href) linked.add(group.href);
+      for (const item of group.items ?? []) if (!item.external) linked.add(item.href);
+    }
+    for (const entry of SEARCH_INDEX) if (!entry.external) linked.add(entry.href.split("#")[0]);
+    for (const q of QUESTIONS) linked.add(q.source.href.split("#")[0]);
+    const missing = Array.from(linked).filter((href) => !href.startsWith("/api/") && !href.startsWith("/images/") && !internal.has(href));
+    expect(missing).toEqual([]);
+  });
+
+  it("calls only booking endpoints that the server answers", () => {
+    const route = readFileSync("src/app/api/schedule/[action]/route.ts", "utf8");
+    const served = new Set(["availability", ...Array.from(route.matchAll(/^  (\w+): post\w+,$/gm)).map((m) => m[1])]);
+    const called = new Set<string>();
+    for (const [, text] of pages) {
+      for (const m of Array.from(text.matchAll(/\/api\/schedule\/([a-z]+)\//g))) called.add(m[1]);
+      for (const m of Array.from(text.matchAll(/\bcall\("([a-z]+)"/g))) called.add(m[1]);
+    }
+    expect(served.size).toBeGreaterThan(5);
+    expect(Array.from(called).filter((action) => !served.has(action))).toEqual([]);
+  });
+
+  it("describes the first call the same way everywhere: twenty minutes", () => {
+    const wrong = pages.filter(([, text]) => /30[- ]minute|thirty[- ]minute/i.test(text)).map(([file]) => file);
+    expect(wrong).toEqual([]);
+  });
+
+  it("avoids words a lawyer's advertising may not use without support", () => {
+    const banned = /\b(specialist|specializ\w+|expert|expertise|evenings?|weekends?)\b/i;
+    const found = pages.filter(([, text]) => banned.test(text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))).map(([file]) => file);
+    expect(found).toEqual([]);
+  });
+
+  it("keeps the two suited-adviser photographs off the site", () => {
+    const used = pages.filter(([, text]) => /family-6|family-jewish-consultation/.test(text)).map(([file]) => file);
+    expect(used).toEqual([]);
+  });
+});

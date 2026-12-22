@@ -1,109 +1,139 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { LANGUAGES, SITE } from "@/lib/site";
 
-const TITLE_SITE = "https://milestonetitlefl.com";
+const columns: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+  {
+    title: "Estate planning",
+    links: [
+      { href: "/wills/", label: "Wills" },
+      { href: "/trusts/", label: "Trusts" },
+      { href: "/milestone-complete/", label: "The Milestone Complete" },
+      { href: "/faq/", label: "Common questions" },
+    ],
+  },
+  {
+    title: "Real estate",
+    links: [
+      { href: "/real-estate-law/", label: "Real estate law" },
+      { href: "/title-company/", label: "Milestone Title" },
+      { href: `${SITE.titleSite}/closing-cost-calculator`, label: "Closing cost calculator", external: true },
+      { href: `${SITE.titleSite}/seller-net-sheet`, label: "Seller net sheet", external: true },
+    ],
+  },
+  {
+    title: "The firm",
+    links: [
+      { href: "/attorneys/", label: "Attorneys" },
+      { href: "/pricing/", label: "Fees" },
+      { href: "/schedule/", label: "Book a free call" },
+      { href: "/contact/", label: "Contact and directions" },
+    ],
+  },
+];
 
 export default function Footer() {
   return (
-    <footer className="bg-navy-950 text-white">
-      {/* Dual-brand strip */}
-      <div className="border-b border-white/10">
-        <div className="container-site flex flex-col gap-4 py-8 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="font-serif text-2xl">
-              Muroff, Milestone <span className="text-gold-400">&amp;</span> Milestone, P.A.
-            </p>
-            <p className="mt-1 text-sm text-white/60">Protecting South Florida Families Since 1980</p>
-          </div>
-          <div className="md:text-right">
-            <p className="text-xs uppercase tracking-[0.18em] text-gold-300 font-semibold">The Title Platform</p>
-            <a href={TITLE_SITE} rel="noopener" className="mt-1 block text-white/80 hover:text-white no-underline transition-colors">
-              Milestone Title — MilestoneTitleFL.com ↗
-            </a>
-            <p className="text-xs text-white/45 mt-0.5">Founded by our attorneys · a separate company · since 2002</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="container-site grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
+    <footer className="on-dark bg-navy-950 text-white">
+      <div className="container-site grid gap-12 py-16 lg:grid-cols-[1.25fr_2fr]">
         <div>
-          <h2 className="text-sm font-sans font-semibold uppercase tracking-wider text-gold-300">Visit &amp; Contact</h2>
-          <address className="mt-4 not-italic text-sm leading-relaxed text-white/65">
-            100 North Federal Highway
+          <p className="font-serif text-[1.9rem] leading-none">Muroff, Milestone &amp; Milestone</p>
+          <p className="mt-2 text-[0.62rem] font-bold uppercase tracking-[0.26em] text-gold-300">Attorneys at Law · Since {SITE.since}</p>
+          <address className="mt-7 not-italic leading-relaxed text-white/70">
+            {SITE.street}
             <br />
-            Suite 200
-            <br />
-            Hallandale Beach, FL 33009
+            {SITE.city}, {SITE.region} {SITE.postal}
           </address>
-          <div className="mt-3 space-y-1 text-sm">
-            <a href="tel:+19544544522" className="block text-white/80 hover:text-white no-underline transition-colors">
-              954.454.4522 <span className="text-white/40">(Broward)</span>
+          <p className="mt-4 space-y-1">
+            <a href={`tel:${SITE.phones.broward.tel}`} className="block text-lg font-semibold text-white no-underline hover:text-gold-300">
+              {SITE.phones.broward.display} <span className="text-sm font-normal text-white/50">{SITE.phones.broward.area}</span>
             </a>
-            <a href="tel:+13056822324" className="block text-white/80 hover:text-white no-underline transition-colors">
-              305.682.2324 <span className="text-white/40">(Miami-Dade)</span>
+            <a href={`tel:${SITE.phones.miamiDade.tel}`} className="block text-lg font-semibold text-white no-underline hover:text-gold-300">
+              {SITE.phones.miamiDade.display} <span className="text-sm font-normal text-white/50">{SITE.phones.miamiDade.area}</span>
             </a>
-          </div>
-          <p className="mt-3 text-xs text-white/45">
-            Mon–Fri 9:00am – 5:00pm
-            <br />
-            Evenings &amp; weekends by appointment
           </p>
-          <p className="mt-3 text-xs text-white/45">English | Español | Русский | Українська</p>
-        </div>
-
-        <div>
-          <h2 className="text-sm font-sans font-semibold uppercase tracking-wider text-gold-300">Practice Areas</h2>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li><Link href="/wills/" className="text-white/65 hover:text-white transition-colors no-underline">Wills &amp; Estate Planning</Link></li>
-            <li><Link href="/trusts/" className="text-white/65 hover:text-white transition-colors no-underline">Trusts &amp; Asset Protection</Link></li>
-            <li><Link href="/real-estate-law/" className="text-white/65 hover:text-white transition-colors no-underline">Real Estate Law</Link></li>
-            <li><Link href="/title-company/" className="text-white/65 hover:text-white transition-colors no-underline">Milestone Title</Link></li>
-            <li><Link href="/milestone-complete/" className="font-semibold text-gold-300 hover:text-gold-200 transition-colors no-underline">The Milestone Complete ✦</Link></li>
+          <p className="mt-4 text-sm text-white/60">{SITE.hoursLong}</p>
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/70" aria-label="Languages spoken at the firm">
+            {LANGUAGES.map((l) => (
+              <li key={l.id} lang={l.id}>
+                {l.label}
+              </li>
+            ))}
           </ul>
         </div>
 
-        <div>
-          <h2 className="text-sm font-sans font-semibold uppercase tracking-wider text-gold-300">Quick Links</h2>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li><Link href="/attorneys/" className="text-white/65 hover:text-white transition-colors no-underline">Our Attorneys</Link></li>
-            <li><Link href="/pricing/" className="text-white/65 hover:text-white transition-colors no-underline">Published Pricing</Link></li>
-            <li><Link href="/faq/" className="text-white/65 hover:text-white transition-colors no-underline">FAQ</Link></li>
-            <li><Link href="/contact/" className="text-white/65 hover:text-white transition-colors no-underline">Contact</Link></li>
-            <li><Link href="/schedule/" className="text-white/65 hover:text-white transition-colors no-underline">Schedule Consultation</Link></li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="text-sm font-sans font-semibold uppercase tracking-wider text-gold-300">Title &amp; Closing Tools</h2>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li><a href={`${TITLE_SITE}/order-title`} rel="noopener" className="text-white/65 hover:text-white transition-colors no-underline">Order Title ↗</a></li>
-            <li><a href={`${TITLE_SITE}/closing-cost-calculator`} rel="noopener" className="text-white/65 hover:text-white transition-colors no-underline">Closing Cost Calculator ↗</a></li>
-            <li><a href={`${TITLE_SITE}/seller-net-sheet`} rel="noopener" className="text-white/65 hover:text-white transition-colors no-underline">Seller Net Sheet ↗</a></li>
-            <li><a href={`${TITLE_SITE}/records`} rel="noopener" className="text-white/65 hover:text-white transition-colors no-underline">Florida Records Navigator ↗</a></li>
-            <li><a href={`${TITLE_SITE}/pricing`} rel="noopener" className="text-white/65 hover:text-white transition-colors no-underline">Title Pricing ↗</a></li>
-          </ul>
+        <div className="grid gap-10 sm:grid-cols-3">
+          {columns.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h2 className="font-sans text-[0.78rem] font-bold uppercase tracking-[0.2em] text-gold-300">{col.title}</h2>
+              <ul className="mt-5 space-y-3">
+                {col.links.map((l) => (
+                  <li key={l.href}>
+                    {l.external ? (
+                      <a href={l.href} rel="noopener" className="inline-flex items-center gap-1 text-white/75 no-underline transition-colors hover:text-white">
+                        {l.label}
+                        <ArrowUpRight size={14} aria-hidden className="text-white/45" />
+                      </a>
+                    ) : (
+                      <Link href={l.href} className="text-white/75 no-underline transition-colors hover:text-white">
+                        {l.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
       </div>
 
-      {/* Legal footer */}
+      {/* Two companies, said plainly */}
       <div className="border-t border-white/10">
-        <div className="container-site flex flex-col gap-4 py-7 text-xs leading-relaxed text-white/40 lg:flex-row lg:justify-between">
-          <div className="lg:max-w-xs">
-            <p>© {new Date().getFullYear()} Muroff, Milestone &amp; Milestone, P.A. All rights reserved.</p>
-            <div className="mt-2 flex items-center gap-4">
-              <Link href="/privacy/" className="hover:text-white/70 transition-colors no-underline text-white/40">Privacy Policy</Link>
-              <Link href="/terms/" className="hover:text-white/70 transition-colors no-underline text-white/40">Terms of Service</Link>
-            </div>
-          </div>
-          <p className="lg:max-w-2xl">
-            Attorney Advertising. The information on this website is for general information purposes only; nothing on
-            this site is legal advice for any individual case, and viewing it does not create an attorney-client
-            relationship. Muroff, Milestone &amp; Milestone, P.A. and Milestone Title, Co. are separate entities —
-            each is solely responsible for its own services, and neither is liable for the services of the other.
-            Title, escrow, and settlement services are provided by Milestone Title, Co.; legal services are engaged
-            directly with this firm under its own written scope and published pricing.
+        <div className="container-site flex flex-col gap-3 py-7 text-sm text-white/65 md:flex-row md:items-center md:justify-between">
+          <p>
+            <span className="font-semibold text-white">Two separate companies.</span> The law firm provides legal services.{" "}
+            {SITE.titleCompany} provides title and settlement services.
           </p>
+          <a href={SITE.titleSite} rel="noopener" className="inline-flex shrink-0 items-center gap-1 font-semibold text-gold-300 no-underline hover:text-gold-200">
+            MilestoneTitleFL.com
+            <ArrowUpRight size={15} aria-hidden />
+          </a>
         </div>
       </div>
+
+      <div className="border-t border-white/10">
+        <div className="container-site grid gap-6 py-8 text-xs leading-relaxed text-white/50 lg:grid-cols-[1fr_2.2fr]">
+          <div>
+            <p>
+              © {new Date().getFullYear()} {SITE.name} All rights reserved.
+            </p>
+            <p className="mt-2 flex gap-4">
+              <Link href="/privacy/" className="text-white/60 no-underline hover:text-white">
+                Privacy
+              </Link>
+              <Link href="/terms/" className="text-white/60 no-underline hover:text-white">
+                Terms
+              </Link>
+            </p>
+          </div>
+          <div className="space-y-2">
+            <p>
+              Attorney advertising. This website gives general information, not legal advice for any person&apos;s situation.
+              Reading it, sending a message or booking a call does not create an attorney-client relationship. Please do not
+              send confidential information until the firm has confirmed in writing that it represents you.
+            </p>
+            <p>
+              {SITE.name} and {SITE.titleCompany} are separate companies. Each is responsible only for its own services.
+              You may choose any title company. Legal services are engaged directly with the firm under its own written
+              scope and published fees.
+            </p>
+            <p>Photographs on this site are illustrative scenes. They do not show the firm&apos;s attorneys, staff or clients.</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Leaves room for the phone action bar so it never covers the last line. */}
+      <div aria-hidden className="h-[4.6rem] lg:hidden" />
     </footer>
   );
 }

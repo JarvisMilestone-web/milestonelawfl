@@ -1,418 +1,367 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  BadgeDollarSign,
-  Home,
-  KeyRound,
-  Languages,
-  Scale,
+  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  FileSearch,
+  HeartPulse,
+  House,
+  Landmark,
+  Network,
+  Phone,
   ScrollText,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
-import CTABanner from "@/components/CTABanner";
-import HeroSlider from "@/components/HeroSlider";
-
-const TITLE_SITE = "https://milestonetitlefl.com";
-
-const practiceAreas = [
-  {
-    title: "Wills & Estate Planning",
-    desc: "Last Will & Testament, Living Will, Healthcare Surrogate, Durable Power of Attorney, and HIPAA Authorization — all handled with precision.",
-    href: "/wills/",
-    Icon: ScrollText,
-  },
-  {
-    title: "Trusts & Asset Protection",
-    desc: "Revocable Living Trusts, pour-over wills, deeds of transfer — bypass probate and protect your legacy privately and efficiently.",
-    href: "/trusts/",
-    Icon: ShieldCheck,
-  },
-  {
-    title: "Real Estate Law",
-    desc: "Residential and commercial closings, deed transfers, contract review, Lady Bird Deeds, title examination throughout Broward and Miami-Dade.",
-    href: "/real-estate-law/",
-    Icon: Home,
-  },
-  {
-    title: "Milestone Title",
-    desc: "Title insurance, searches, escrow, and closings through Milestone Title, Co. — the separate title company our attorneys founded in 2002.",
-    href: "/title-company/",
-    Icon: KeyRound,
-  },
-];
-
-const stats = [
-  { value: "45+", label: "Years of Experience" },
-  { value: "4", label: "Languages Spoken" },
-  { value: "Flat", label: "Fee Pricing" },
-  { value: "Free", label: "Consultation" },
-];
+import Photo from "@/components/Photo";
+import ScopeCompare from "@/components/ScopeCompare";
+import { Eyebrow, JsonLd, RowLink } from "@/components/ui";
+import { LANGUAGES, SITE, SITE_URL } from "@/lib/site";
 
 const team = [
-  {
-    initials: "NM",
-    name: "Neil Alan Milestone, Esq.",
-    bar: "FL Bar #309966",
-    role: "Attorney | Probate, Trusts & Real Property",
-  },
-  {
-    initials: "JM",
-    name: "Jan Muroff Milestone, Esq.",
-    bar: "FL Bar #309958",
-    role: "Attorney | Estate Planning & Real Estate",
-  },
-  {
-    initials: "TT",
-    name: "Tetyana Tyshchenko",
-    bar: null,
-    role: "Legal Secretary & Paralegal | Title Processor",
-  },
+  { initials: "NM", name: "Neil Alan Milestone, Esq.", bar: "Florida Bar No. 309966", role: "Probate, trusts and real property" },
+  { initials: "JM", name: "Jan Muroff Milestone, Esq.", bar: "Florida Bar No. 309958", role: "Estate planning and real estate" },
+  { initials: "TT", name: "Tetyana Tyshchenko", bar: null, role: "Legal secretary and paralegal. Russian and Ukrainian." },
 ];
 
-const completePillars = [
-  {
-    step: "01",
-    title: "Your Closing",
-    body: "Handled by Milestone Title, Co. — title search, escrow, settlement, and recording under Florida promulgated rates and a published settlement fee.",
-    note: "Provided by Milestone Title, Co.",
-  },
-  {
-    step: "02",
-    title: "Your Estate Plan",
-    body: "Wills, trusts, and the documents that protect the home you just closed on — engaged directly with this firm at our published flat fees.",
-    note: "Engaged directly with the firm",
-  },
-  {
-    step: "03",
-    title: "TrusteeClear — Free",
-    body: "Our trustee & successor guidance program, included at no charge for your trustee or successor trustee when you complete the package.",
-    note: "Included at no additional charge",
-  },
+const firstCall = [
+  { n: "01", title: "It is free.", body: "The first call costs nothing and you are under no obligation afterwards." },
+  { n: "02", title: "Twenty minutes, by phone.", body: "You pick the time. An attorney calls the number you give." },
+  { n: "03", title: "It creates no engagement.", body: "The firm represents you only after a written agreement." },
+  { n: "04", title: "Bring questions, not documents.", body: "A broad topic is enough. Please keep records until the firm asks for them." },
+  { n: "05", title: "Four languages, on request.", body: "Ask for Spanish, Russian or Ukrainian and we confirm who is available." },
 ];
 
 export default function HomePage() {
   return (
     <>
-      {/* HERO — crossfading family slider, premium left-set content */}
-      <section className="relative flex min-h-[88vh] items-center overflow-hidden">
-        <HeroSlider />
+      {/* ── Front door ──────────────────────────────────────────────────── */}
+      <section className="relative isolate overflow-hidden bg-ivory-100 lg:min-h-[44rem] lg:bg-navy-900">
+        <div className="lg:absolute lg:inset-0 lg:-z-10">
+          <Photo
+            name="family-1"
+            alt="Three generations of a family at home in South Florida"
+            sizes="100vw"
+            priority
+            className="h-[64vw] max-h-[27rem] w-full object-cover object-[60%_30%] lg:h-full lg:max-h-none lg:object-[70%_22%]"
+          />
+          {/* The veil lets the headline sit on the photograph without hiding the family. */}
+          <div
+            aria-hidden
+            className="absolute inset-0 hidden lg:block"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(6,13,26,0.95) 0%, rgba(8,21,39,0.86) 30%, rgba(8,21,39,0.42) 58%, rgba(8,21,39,0.08) 100%), linear-gradient(0deg, rgba(6,13,26,0.92) 0%, rgba(6,13,26,0) 34%)",
+            }}
+          />
+        </div>
 
-        <div className="container-site relative z-10 py-28">
-          <div className="max-w-3xl">
-            <span className="badge-gold mb-7">
-              <Sparkles size={12} aria-hidden />
-              Estate Planning &amp; Real Estate Law · Since 1980
-            </span>
-            <h1 className="font-serif text-5xl leading-[1.06] text-white md:text-7xl">
+        <div className="container-site flex flex-col pb-12 pt-9 lg:min-h-[44rem] lg:pb-0 lg:pt-28">
+          <div className="max-w-[44rem]">
+            <p className="eyebrow rise lg:!text-gold-300">
+              <span className="hidden sm:inline">
+                Hallandale Beach
+                <span aria-hidden className="sep">/</span>
+                Serving South Florida since {SITE.since}
+              </span>
+              <span className="sm:hidden">South Florida · Since {SITE.since}</span>
+            </p>
+            <h1
+              className="rise mt-5 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.02em] text-navy-900 sm:text-[4rem] lg:text-[5.4rem] lg:text-white"
+              style={{ ["--d" as string]: "70ms" }}
+            >
               Protect your family.
               <br />
-              <em className="text-gold-300 not-italic md:italic">Protect your legacy.</em>
+              <em className="italic text-gold-600 lg:text-gold-300">Plan for your home.</em>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75 md:text-xl">
-              South Florida&apos;s trusted estate planning and real estate attorneys —
-              flat fees quoted before you commit, and every document reviewed and
-              signed by a licensed Florida attorney.
+            <p
+              className="rise mt-6 max-w-[36rem] text-[1.14rem] leading-relaxed text-ink-500 lg:text-[1.3rem] lg:text-white/80"
+              style={{ ["--d" as string]: "140ms" }}
+            >
+              Talk with an attorney about a will, a trust or the deed to your Florida property. Start with a free
+              20-minute call.
             </p>
-
-            <div className="mt-9 flex flex-col gap-4 sm:flex-row">
-              <Link href="/schedule/" className="btn-gold !px-8 !py-4 !text-base">
-                Schedule Free Consultation
+            <div className="rise mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center" style={{ ["--d" as string]: "210ms" }}>
+              <Link href="/schedule/" className="btn-gold !px-8 !py-4 !text-[1.05rem]">
+                Choose a time
+                <CalendarDays size={19} aria-hidden />
               </Link>
-              <Link href="/pricing/" className="btn-gold-outline !px-8 !py-4 !text-base">
-                View Published Pricing
+              <Link href="/pricing/" className="btn-ghost !px-8 !py-4 !text-[1.05rem] lg:hidden">
+                Compare fees
+                <ArrowRight size={18} aria-hidden />
+              </Link>
+              <Link href="/pricing/" className="btn-gold-outline hidden !px-8 !py-4 !text-[1.05rem] lg:inline-flex">
+                Compare fees
+                <ArrowRight size={18} aria-hidden />
               </Link>
             </div>
+          </div>
 
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-lg font-semibold">
-              <a href="tel:+19544544522" className="text-gold-300 no-underline transition-colors hover:text-gold-200">
-                954.454.4522
-              </a>
-              <span className="text-white/25">|</span>
-              <a href="tel:+13056822324" className="text-gold-300 no-underline transition-colors hover:text-gold-200">
-                305.682.2324
-              </a>
-            </div>
-
-            <div className="mt-7 flex flex-wrap gap-2.5">
-              {["English", "Español", "Русский", "Українська"].map((lang) => (
-                <span
-                  key={lang}
-                  className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-sm text-white/90 backdrop-blur-sm"
-                >
-                  {lang}
-                </span>
+          {/* Four ways in, along the foot of the photograph */}
+          <nav aria-label="Start here" className="mt-auto hidden border-t border-white/25 lg:block">
+            <ul className="flex items-center justify-between gap-6 py-8 text-[1.08rem] text-white">
+              {[
+                { href: "/wills/", label: "Make a will or trust", Icon: BookOpen },
+                { href: "/real-estate-law/", label: "Buy, sell or transfer", Icon: House },
+                { href: "/faq/", label: "Prepare my questions", Icon: FileSearch },
+              ].map(({ href, label, Icon }) => (
+                <li key={href}>
+                  <Link href={href} className="group flex items-center gap-3 text-white no-underline">
+                    <Icon size={24} strokeWidth={1.5} aria-hidden className="text-white/85" />
+                    <span className="border-b border-transparent transition-colors group-hover:border-gold-300">{label}</span>
+                    <ArrowUpRight size={16} aria-hidden className="text-white/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </Link>
+                </li>
               ))}
-            </div>
-          </div>
+              <li>
+                <a href={`tel:${SITE.phones.broward.tel}`} className="flex items-center gap-3 font-semibold text-white no-underline hover:text-gold-300">
+                  <Phone size={22} strokeWidth={1.5} aria-hidden />
+                  {SITE.phones.broward.display}
+                </a>
+              </li>
+            </ul>
+          </nav>
         </div>
       </section>
 
-      {/* Stats strip */}
-      <section className="border-b border-navy-900/8 bg-ivory-50">
-        <div className="container-site grid grid-cols-2 gap-8 py-12 text-center md:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <div className="font-serif text-4xl text-navy-800 md:text-5xl">{s.value}</div>
-              <div className="mt-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-ink-400">
-                {s.label}
+      {/* ── Find your path ──────────────────────────────────────────────── */}
+      <section className="page-warm py-16 sm:py-20 lg:py-24" aria-labelledby="paths">
+        <div className="container-site">
+          <Eyebrow parts={["Our services"]} />
+          <h2 id="paths" className="display mt-5">
+            What brings you <em>here?</em>
+          </h2>
+          <p className="lede mt-5 max-w-3xl">
+            Choose the situation that feels closest. You can speak to the office if you are unsure.
+          </p>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:gap-8">
+            <div className="panel panel-pad">
+              <h3 className="title-lg">Plan for someone you love.</h3>
+              <div className="mt-4">
+                <RowLink href="/wills/" icon={ScrollText} title="Write or update a will" sub="Guardians, gifts and a signing appointment" />
+                <RowLink href="/wills/#incapacity" icon={HeartPulse} title="Make a plan for incapacity" sub="Health decisions and financial authority" />
+                <RowLink href="/trusts/" icon={Network} title="Set up or review a trust" sub="Terms, ownership and funding" />
               </div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Practice Areas */}
-      <section className="section-cream py-24">
-        <div className="container-site">
-          <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="eyebrow">Our Practice Areas</p>
-            <h2 className="mt-3 font-serif text-4xl text-navy-800 md:text-5xl">
-              How we protect you
-            </h2>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
+            <div className="panel-navy panel-pad">
+              <h3 className="title-lg">Make a move with confidence.</h3>
+              <div className="mt-4">
+                <RowLink href="/real-estate-law/" icon={FileSearch} title="Review a purchase or sale" sub="Contract questions and key dates" />
+                <RowLink href="/real-estate-law/#deeds" icon={House} title="Transfer a home" sub="Deeds, ownership and recording" />
+                <RowLink href="/title-company/" icon={Landmark} title="Find title services" sub="Visit the separate company without sending a file" />
+              </div>
+            </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            {practiceAreas.map(({ title, desc, href, Icon }) => (
-              <Link key={href} href={href} className="card card-hover group block p-8 no-underline">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold-500/25 bg-gold-500/10 text-gold-600">
-                  <Icon size={22} aria-hidden />
-                </span>
-                <h3 className="mt-5 font-serif text-2xl text-navy-800 transition-colors group-hover:text-gold-600">
-                  {title}
-                </h3>
-                <p className="mt-3 leading-relaxed text-ink-500">{desc}</p>
-                <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-600">
-                  Learn more
-                  <ArrowRight size={14} aria-hidden className="transition-transform group-hover:translate-x-1" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* THE MILESTONE COMPLETE — flagship */}
-      <section className="section-navy relative overflow-hidden py-24">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative">
-          <div className="mx-auto mb-14 max-w-3xl text-center">
-            <span className="badge-gold mb-6">
-              <Sparkles size={12} aria-hidden />
-              The Flagship Package
+          <p className="notice-amber mt-6">
+            <strong className="font-semibold">Facing a deadline?</strong>{" "}
+            <span className="ml-1">
+              Call{" "}
+              <a href={`tel:${SITE.phones.broward.tel}`} className="font-semibold text-amber-800 underline decoration-amber-800/40 underline-offset-4">
+                {SITE.phones.broward.display}
+              </a>{" "}
+              now. An online appointment cannot protect a deadline.
             </span>
-            <h2 className="font-serif text-4xl text-white md:text-6xl">
-              The Milestone <em className="text-gold-300">Complete</em>
-            </h2>
-            <p className="lede mx-auto mt-5 max-w-2xl">
-              Close on your home and leave with your legacy protected — one coordinated
-              experience across two companies that have worked side by side since 2002.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {completePillars.map((p) => (
-              <div key={p.step} className="card-navy p-8">
-                <span className="font-serif text-4xl text-gold-400/70">{p.step}</span>
-                <h3 className="mt-4 font-serif text-2xl text-white">{p.title}</h3>
-                <p className="mt-3 text-[0.95rem] leading-relaxed text-white/65">{p.body}</p>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-gold-300/80">
-                  {p.note}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-12 text-center">
-            <Link href="/milestone-complete/" className="btn-gold !px-9 !py-4 !text-base">
-              Explore The Complete
-              <ArrowRight size={16} aria-hidden />
-            </Link>
-            <p className="mx-auto mt-7 max-w-3xl text-xs leading-relaxed text-white/45">
-              Muroff, Milestone &amp; Milestone, P.A. and Milestone Title, Co. are separate
-              entities. Title, escrow, and settlement services are provided by Milestone Title,
-              Co.; legal services are engaged directly with this firm at its published fees.
-              Each company is responsible solely for its own services.
-            </p>
-          </div>
+          </p>
         </div>
       </section>
 
-      {/* Why Choose Us */}
-      <section className="bg-ivory-200 py-24">
+      {/* ── Fees you can explain ────────────────────────────────────────── */}
+      <section className="bg-ivory-200/70 py-16 sm:py-20 lg:py-24" aria-labelledby="fees">
         <div className="container-site">
-          <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="eyebrow">Why Families Choose Us</p>
-            <h2 className="mt-3 font-serif text-4xl text-navy-800 md:text-5xl">
-              A law firm built on <em className="text-gold-600">relationships, not hours</em>
-            </h2>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
+          <Eyebrow parts={["Fees", "From one register"]} />
+          <h2 id="fees" className="display mt-5">
+            Compare the <em>scope first.</em>
+          </h2>
+          <p className="lede mt-5 max-w-3xl">
+            Flat fees, published before you call. See what each one covers, then compare the numbers.
+          </p>
+          <div className="mt-10">
+            <ScopeCompare />
           </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {[
-              {
-                Icon: Scale,
-                title: "Four Decades of Experience",
-                desc: "Licensed since 1980, our attorneys have guided thousands of families through estate planning and real estate matters across South Florida.",
-              },
-              {
-                Icon: BadgeDollarSign,
-                title: "Flat-Fee Transparency",
-                desc: "No hourly billing surprises. All standard estate planning matters are quoted at your free consultation — you know the cost before you commit.",
-              },
-              {
-                Icon: Languages,
-                title: "Multilingual Service",
-                desc: "We serve South Florida's diverse communities in English, Spanish, Russian, and Ukrainian — ensuring nothing is lost in translation.",
-              },
-            ].map(({ Icon, title, desc }) => (
-              <div key={title} className="card card-hover p-8">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold-500/25 bg-gold-500/10 text-gold-600">
-                  <Icon size={22} aria-hidden />
-                </span>
-                <h3 className="mt-5 font-serif text-xl text-navy-800">{title}</h3>
-                <p className="mt-3 leading-relaxed text-ink-500">{desc}</p>
-              </div>
-            ))}
-          </div>
+          <p className="mt-8">
+            <Link href="/pricing/" className="link-quiet inline-flex items-center gap-2 text-[1.05rem]">
+              See every published fee
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+          </p>
         </div>
       </section>
 
-      {/* Real families — consultation photo */}
-      <section className="section-navy overflow-hidden py-24">
-        <div className="container-site grid items-center gap-12 md:grid-cols-2">
+      {/* ── The first call ──────────────────────────────────────────────── */}
+      <section className="page-warm py-16 sm:py-20 lg:py-24" aria-labelledby="first-call">
+        <div className="container-site grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
           <div>
-            <p className="eyebrow">Real Families. Real Attorneys.</p>
-            <h2 className="mt-4 font-serif text-4xl leading-tight text-white md:text-5xl">
-              Your plan, reviewed
-              <br />
-              <em className="text-gold-300">by a real attorney</em>
+            <Eyebrow parts={["The first call", "Five facts"]} />
+            <h2 id="first-call" className="display mt-5">
+              Know what to <em>expect.</em>
             </h2>
-            <p className="mt-6 text-lg leading-relaxed text-white/70">
-              Every estate plan we prepare is personally reviewed and signed by a licensed
-              Florida attorney — not a paralegal, not a call center. We sit down with your
-              family, answer every question, and make sure you leave with a plan you understand.
-            </p>
-            <p className="mt-4 leading-relaxed text-white/70">
-              Flat-fee pricing. Free consultation. No surprises.
-            </p>
-            <Link href="/schedule/" className="btn-gold mt-9 !px-8 !py-4 !text-base">
-              Schedule Your Free Consultation
-            </Link>
+            <ol className="mt-8">
+              {firstCall.map((f) => (
+                <li key={f.n} className="row items-start">
+                  <span aria-hidden className="w-12 shrink-0 pt-0.5 font-serif text-[1.9rem] leading-none text-gold-600">
+                    {f.n}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="row-title">{f.title}</span>
+                    <span className="row-sub">{f.body}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
-          <div className="overflow-hidden rounded-2xl border border-gold-500/25 shadow-card-hover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/family-jewish-consultation.png"
-              alt="Family signing estate plan at Muroff, Milestone & Milestone"
-              className="h-full w-full object-cover"
+
+          <aside className="panel-navy panel-pad self-start lg:sticky lg:top-32" aria-label="Book a call">
+            <p className="eyebrow">Next step</p>
+            <h3 className="mt-3 font-serif text-[2.8rem] leading-none sm:text-[3.3rem]">Talk it through.</h3>
+            <p className="lede mt-5">
+              Keep your questions with you. We only need contact details and an open time to arrange the call.
+            </p>
+            <Link href="/schedule/" className="btn-gold mt-8">
+              Choose a time
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+            <p className="mt-8 text-white/75">
+              Prefer the phone?{" "}
+              <a href={`tel:${SITE.phones.broward.tel}`} className="ml-1 font-semibold text-white no-underline hover:text-gold-300">
+                {SITE.phones.broward.display}
+              </a>
+            </p>
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Request a call in your language">
+              {LANGUAGES.map((l) => (
+                <li key={l.id}>
+                  <Link
+                    href={`/schedule/?lang=${l.id}`}
+                    lang={l.id}
+                    className="inline-flex rounded-full border border-white/20 px-4 py-2 text-sm text-white/90 no-underline transition-colors hover:border-white/60"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      {/* ── Who will answer ─────────────────────────────────────────────── */}
+      <section className="bg-white py-16 sm:py-20 lg:py-24" aria-labelledby="people">
+        <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+          <div className="overflow-hidden rounded-4xl shadow-card">
+            <Photo
+              name="family-4"
+              alt="A couple reading a document together at a table by the water"
+              sizes="(min-width: 1024px) 40rem, 100vw"
+              className="aspect-[4/3] h-full w-full object-cover"
             />
           </div>
-        </div>
-      </section>
-
-      {/* Team preview */}
-      <section className="section-cream py-24">
-        <div className="container-site">
-          <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="eyebrow">Our Team</p>
-            <h2 className="mt-3 font-serif text-4xl text-navy-800 md:text-5xl">
-              Meet your attorneys
+          <div>
+            <Eyebrow parts={["Attorneys", "Since 1980"]} />
+            <h2 id="people" className="display mt-5">
+              Know who will <em>answer.</em>
             </h2>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
-          </div>
-
-          <div className="mx-auto grid max-w-4xl gap-6 sm:grid-cols-2 md:grid-cols-3">
-            {team.map((member) => (
-              <div key={member.initials} className="card card-hover p-8 text-center">
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-gold-500/40 bg-ivory-200">
-                  <span className="font-serif text-xl font-bold text-navy-800">{member.initials}</span>
-                </div>
-                <h3 className="text-lg font-bold text-navy-800">{member.name}</h3>
-                {member.bar && (
-                  <span className="mt-1.5 inline-block rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-600">
-                    {member.bar}
+            <p className="lede mt-5">
+              Your documents are prepared, reviewed and signed with a licensed Florida attorney at the Hallandale Beach
+              office.
+            </p>
+            <ul className="mt-6">
+              {team.map((m) => (
+                <li key={m.initials} className="row">
+                  <span aria-hidden className="tile !h-14 !w-14 !rounded-full font-serif text-[1.25rem] text-navy-900">
+                    {m.initials}
                   </span>
-                )}
-                <p className="mt-3 text-sm leading-relaxed text-ink-500">{member.role}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10 text-center">
-            <Link href="/attorneys/" className="btn-navy">
-              Meet Our Full Team
-              <ArrowRight size={15} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="row-title">{m.name}</span>
+                    <span className="row-sub">
+                      {m.role}
+                      {m.bar ? ` · ${m.bar}` : ""}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/attorneys/" className="btn-ghost mt-7">
+              Meet the team
+              <ArrowRight size={17} aria-hidden />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Title platform cross-promo */}
-      <section className="section-cream pb-24">
+      {/* ── Two companies ───────────────────────────────────────────────── */}
+      <section className="section-navy py-16 sm:py-20 lg:py-24" aria-labelledby="two-scopes">
         <div className="container-site">
-          <div className="card-navy flex flex-col items-start gap-8 p-10 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="eyebrow !text-gold-300">Closing a Property?</p>
-              <h2 className="mt-3 font-serif text-3xl text-white md:text-4xl">
-                Milestone Title — the title platform our attorneys founded
-              </h2>
-              <p className="mt-4 leading-relaxed text-white/65">
-                Instant Florida closing-cost calculators, seller net sheets, a 67-county
-                records navigator, and online title ordering — at MilestoneTitleFL.com.
-                A separate company, closing South Florida deals since 2002.
-              </p>
+          <Eyebrow parts={["Milestone Complete", "Your choice"]} />
+          <h2 id="two-scopes" className="display mt-5">
+            Two scopes. <em>Your choice.</em>
+          </h2>
+          <p className="lede mt-5 max-w-3xl">
+            Buying a home is a good moment to check your plan. The legal work and the closing are handled by two
+            separate companies, and you decide whether to use one, the other or both.
+          </p>
+          <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:gap-8">
+            <div className="rounded-4xl border border-white/15 bg-white/[0.04] p-7 sm:p-9">
+              <p className="eyebrow">01 · The law firm</p>
+              <h3 className="mt-3 font-serif text-[2.1rem] leading-tight">Legal representation</h3>
+              <p className="mt-3 text-white/75">A contract, a deed, estate documents or a plan to fund a trust.</p>
+              <Link href="/schedule/" className="btn-gold mt-7">
+                Talk with a lawyer
+                <ArrowRight size={17} aria-hidden />
+              </Link>
             </div>
-            <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
-              <a href={TITLE_SITE} rel="noopener" className="btn-gold">
-                Visit MilestoneTitleFL.com
-                <ArrowRight size={15} aria-hidden />
-              </a>
-              <a href={`${TITLE_SITE}/closing-cost-calculator`} rel="noopener" className="btn-gold-outline">
-                Try the Calculator
+            <div className="rounded-4xl border border-white/15 bg-white/[0.04] p-7 sm:p-9">
+              <p className="eyebrow">02 · {SITE.titleCompany}</p>
+              <h3 className="mt-3 font-serif text-[2.1rem] leading-tight">Title and settlement</h3>
+              <p className="mt-3 text-white/75">Title search, insurance, escrow and closing, on the title company&apos;s own site.</p>
+              <a href={SITE.titleSite} rel="noopener" className="btn-gold-outline mt-7">
+                Visit Title separately
+                <ArrowUpRight size={17} aria-hidden />
               </a>
             </div>
           </div>
+          <p className="mt-6 rounded-2xl border border-white/15 px-6 py-5 text-white/80">
+            <strong className="font-semibold text-white">Want both?</strong> Separate engagements and your permission come
+            first. Nothing is shared between the two companies without it.{" "}
+            <Link href="/milestone-complete/" className="link-quiet ml-1">
+              How the Milestone Complete works
+            </Link>
+          </p>
         </div>
       </section>
 
-      <CTABanner />
-
-      {/* JSON-LD Schema */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": ["LegalService", "LocalBusiness"],
-            name: "Muroff, Milestone & Milestone, P.A.",
-            description:
-              "Estate planning, wills, trusts, and real estate law in South Florida since 1980. Founders of Milestone Title, Co., a separate title and closing company.",
-            url: "https://milestonelawfl.com",
-            telephone: ["954-454-4522", "305-682-2324"],
-            address: {
-              "@type": "PostalAddress",
-              streetAddress: "100 North Federal Highway, Suite 200",
-              addressLocality: "Hallandale Beach",
-              addressRegion: "FL",
-              postalCode: "33009",
-              addressCountry: "US",
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": ["LegalService", "LocalBusiness"],
+          "@id": `${SITE_URL}/#firm`,
+          name: SITE.name,
+          description:
+            "Estate planning, wills, trusts and real estate law in South Florida since 1980. Milestone Title, Co. is a separate title and closing company founded by the firm's attorneys.",
+          url: SITE_URL,
+          image: `${SITE_URL}/og.jpg`,
+          telephone: [SITE.phones.broward.tel, SITE.phones.miamiDade.tel],
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: SITE.street,
+            addressLocality: SITE.city,
+            addressRegion: SITE.region,
+            postalCode: SITE.postal,
+            addressCountry: "US",
+          },
+          geo: { "@type": "GeoCoordinates", latitude: 25.9812, longitude: -80.1484 },
+          openingHoursSpecification: [
+            {
+              "@type": "OpeningHoursSpecification",
+              dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+              opens: "09:00",
+              closes: "17:00",
             },
-            geo: { "@type": "GeoCoordinates", latitude: 25.9812, longitude: -80.1484 },
-            openingHours: "Mo-Fr 09:00-17:00",
-            priceRange: "$$",
-            areaServed: ["Broward County", "Miami-Dade County", "South Florida"],
-            knowsLanguage: ["en", "es", "ru", "uk"],
-            foundingDate: "1980",
-            knowsAbout: [
-              "Estate Planning",
-              "Wills",
-              "Revocable Living Trusts",
-              "Real Estate Law",
-              "Florida Probate Avoidance",
-            ],
-          }),
+          ],
+          priceRange: "$$",
+          areaServed: ["Broward County", "Miami-Dade County", "South Florida"],
+          knowsLanguage: ["en", "es", "ru", "uk"],
+          foundingDate: "1980",
+          knowsAbout: ["Estate planning", "Wills", "Revocable living trusts", "Real estate law", "Deeds"],
         }}
       />
     </>

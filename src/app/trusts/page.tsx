@@ -1,131 +1,102 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  BadgeDollarSign,
-  Gavel,
-  HeartHandshake,
-  Lock,
-  RefreshCw,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { ArrowRight, EyeOff, HeartHandshake, Info, Landmark, RefreshCw, Users } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
+import FeeList from "@/components/FeeList";
+import Photo from "@/components/Photo";
+import { JsonLd, PageHero, RowFact } from "@/components/ui";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Trusts & Asset Protection — Muroff, Milestone & Milestone, P.A.",
+  title: "Revocable living trusts",
   description:
-    "Revocable Living Trusts, pour-over wills, deeds of transfer — bypass probate and protect your legacy privately and efficiently in South Florida.",
+    "A Florida revocable living trust with its pour-over will and supporting documents, and a check that your deed and accounts match it. Published flat fees. Hallandale Beach.",
 };
-
-const benefits = [
-  { title: "Avoid Probate", desc: "Assets held in trust pass directly to beneficiaries — no court proceedings, no public records, no delays.", Icon: Gavel },
-  { title: "Privacy", desc: "Unlike wills, trusts are not filed with the court. Your family's financial details remain private.", Icon: Lock },
-  { title: "Incapacity Planning", desc: "If you become incapacitated, your successor trustee manages your affairs seamlessly — no guardianship needed.", Icon: HeartHandshake },
-  { title: "Flexibility", desc: "Revocable Living Trusts can be changed or revoked at any time during your lifetime as circumstances change.", Icon: RefreshCw },
-  { title: "Blended Family Protection", desc: "Trusts provide precise control over how assets are distributed among children from different relationships.", Icon: Users },
-  { title: "Cost Efficiency", desc: "While trusts cost more upfront, they typically save thousands in probate costs and delays for your heirs.", Icon: BadgeDollarSign },
-];
 
 export default function TrustsPage() {
   return (
     <>
-      {/* Page hero */}
-      <section className="section-navy relative overflow-hidden py-24 md:py-28">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative text-center">
-          <span className="badge-gold mb-6">
-            <Sparkles size={12} aria-hidden />
-            Asset Protection
-          </span>
-          <h1 className="font-serif text-4xl text-white md:text-6xl">Trusts &amp; Asset Protection</h1>
-          <p className="lede mx-auto mt-5 max-w-2xl">
-            Protect your legacy, avoid probate, and ensure your assets pass to your loved ones — privately and efficiently.
-          </p>
-        </div>
-      </section>
+      <div className="page-warm">
+        <PageHero
+          eyebrow={["Estate planning", "Trusts"]}
+          title={
+            <>
+              A trust is only as good as <em>what it owns.</em>
+            </>
+          }
+          lede="A revocable living trust keeps a home and other assets under one set of instructions. It works when the documents, the deed and the accounts agree. That is what we check with you."
+        />
 
-      {/* Intro + benefits */}
-      <section className="section-cream py-20 md:py-24">
-        <div className="container-site">
-          <div className="mx-auto mb-16 max-w-3xl text-center">
-            <p className="lede">
-              A Revocable Living Trust allows your estate to pass directly to beneficiaries without probate — privately, efficiently, and with minimal cost. Our trust packages include pour-over wills, deeds of transfer, and all supporting documents. We serve blended families, high-net-worth individuals, and everyone in between.
+        <div className="container-site grid gap-6 pb-16 lg:grid-cols-2 lg:gap-8 lg:pb-24">
+          <section className="panel panel-pad" aria-labelledby="asks">
+            <h2 id="asks" className="title-lg">
+              What people ask a trust to do
+            </h2>
+            <div className="mt-4">
+              <RowFact icon={Landmark} title="Pass assets without a probate court" sub="Applies to what has been properly titled in the trust" />
+              <RowFact icon={EyeOff} title="Keep family matters private" sub="A trust is usually not filed with the court the way a will is" />
+              <RowFact icon={HeartHandshake} title="Provide for incapacity" sub="Your successor trustee can manage what the trust owns" />
+              <RowFact icon={RefreshCw} title="Stay flexible" sub="You can change or revoke it during your lifetime" />
+              <RowFact icon={Users} title="Plan for a blended family" sub="Say who receives what, and when" />
+            </div>
+            <p className="notice-amber mt-6 flex items-start gap-3 text-[0.97rem]">
+              <Info size={20} aria-hidden className="mt-0.5 shrink-0" />
+              <span>
+                A revocable trust does not shield assets from your own creditors and is not a tax strategy. Ask what
+                applies to your situation.
+              </span>
             </p>
-          </div>
+          </section>
 
-          <div className="mx-auto mb-14 max-w-2xl text-center">
-            <h2 className="font-serif text-4xl text-navy-800">Benefits of a Trust</h2>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {benefits.map(({ title, desc, Icon }) => (
-              <div key={title} className="card card-hover p-8">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold-500/25 bg-gold-500/10 text-gold-600">
-                  <Icon size={22} aria-hidden />
-                </span>
-                <h3 className="mt-5 font-serif text-2xl text-navy-800">{title}</h3>
-                <p className="mt-3 leading-relaxed text-ink-500">{desc}</p>
-              </div>
-            ))}
-          </div>
+          <section className="panel-navy panel-pad" aria-labelledby="trust-fees">
+            <p className="eyebrow">Published flat fees</p>
+            <h2 id="trust-fees" className="title-lg mt-3">
+              What it costs
+            </h2>
+            <div className="mt-4">
+              <FeeList ids={["trust-package", "trust-package-beneficiary", "trust-package-joint", "trust-package-separate", "trust", "deed-into-trust"]} />
+            </div>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link href="/schedule/?topic=wills-trusts" className="btn-gold">
+                Prepare my call
+                <ArrowRight size={17} aria-hidden />
+              </Link>
+              <Link href="/pricing/" className="link-quiet">
+                Every published fee
+              </Link>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
-      {/* Packages — dark flagship section */}
-      <section className="section-navy relative overflow-hidden py-24">
-        <div className="survey-grid absolute inset-0" aria-hidden />
-        <div className="container-site relative">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h3 className="font-serif text-3xl text-white md:text-4xl">Trust Packages</h3>
-            <div className="mx-auto mt-6 hairline-gold w-24" />
-          </div>
-
-          <div className="mx-auto mb-10 grid max-w-4xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="card-navy p-8 text-center">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-300">Individual Trust</p>
-              <p className="mt-3 font-serif text-4xl text-white">$2,000</p>
-              <p className="mt-2 text-sm text-white/60">With beneficiary trusts: $2,500</p>
-            </div>
-            <div className="card-navy border-gold-500/60 p-8 text-center">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-300">Couple — Joint Trust</p>
-              <p className="mt-3 font-serif text-4xl text-white">$2,250</p>
-              <p className="mt-2 text-sm text-white/60">Shared trust for married couples</p>
-            </div>
-            <div className="card-navy p-8 text-center">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-300">Couple — Separate Trusts</p>
-              <p className="mt-3 font-serif text-4xl text-white">$2,700</p>
-              <p className="mt-2 text-sm text-white/60">Individual trusts for each spouse</p>
-            </div>
-          </div>
-
-          <div className="text-center">
-            <p className="mb-6 text-sm text-white/55">All fees are flat-fee and quoted at your free consultation.</p>
-            <Link href="/pricing/" className="btn-gold">View All Pricing</Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Photo section */}
-      <section className="bg-ivory-200 py-20 md:py-24">
-        <div className="container-site grid items-center gap-12 md:grid-cols-2">
+      <section className="bg-white py-16 sm:py-20 lg:py-24" aria-labelledby="funding">
+        <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
-            <h2 className="font-serif text-4xl text-navy-800">Protecting Your Family&apos;s Future Together</h2>
-            <div className="mt-6 hairline-gold w-24" />
-            <p className="mt-6 leading-relaxed text-ink-500">
-              A Revocable Living Trust is one of the most powerful tools available to Florida families. Assets held in trust pass directly to your beneficiaries — no probate, no court, no public record.
-            </p>
-            <p className="mt-4 leading-relaxed text-ink-500">
-              Whether you have a blended family, own real estate, or simply want privacy and efficiency, our trust packages are comprehensive, flat-fee, and designed around your specific goals.
-            </p>
-            <a href="/schedule/" className="btn-gold mt-8">Schedule Free Consultation</a>
+            <p className="eyebrow">After signing</p>
+            <h2 id="funding" className="display mt-5 !text-[clamp(2.2rem,4vw,3.4rem)]">
+              Signing is the start. <em>Funding finishes it.</em>
+            </h2>
+            <div className="prose-site mt-6">
+              <p>
+                A trust controls only what has been transferred to it. For a home that means a new deed, recorded with
+                the county. For accounts it means a change of title or of beneficiary.
+              </p>
+              <p>
+                We list each asset with you and say which step applies to it, so a signed trust is not mistaken for a
+                finished one.
+              </p>
+            </div>
+            <Link href="/milestone-complete/" className="link-quiet mt-7 inline-flex items-center gap-2 text-[1.05rem]">
+              Buying a home as well? See the Milestone Complete
+              <ArrowRight size={17} aria-hidden />
+            </Link>
           </div>
-          <div className="overflow-hidden rounded-2xl border border-gold-500/25 shadow-card-hover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/family-2.png"
-              alt="Family discussing trust planning with South Florida attorneys"
-              className="h-auto w-full object-cover"
+          <div className="overflow-hidden rounded-4xl shadow-card">
+            <Photo
+              name="family-2"
+              alt="Three generations of a family talking together at home"
+              sizes="(min-width: 1024px) 40rem, 100vw"
+              className="aspect-[4/3] h-full w-full object-cover"
             />
           </div>
         </div>
@@ -133,17 +104,15 @@ export default function TrustsPage() {
 
       <CTABanner />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Service",
-            name: "Trusts & Asset Protection",
-            provider: { "@type": "LegalService", name: "Muroff, Milestone & Milestone, P.A." },
-            description: "Revocable Living Trusts, pour-over wills, deeds of transfer — bypass probate and protect your legacy.",
-            areaServed: "South Florida",
-          }),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: "Revocable living trusts",
+          provider: { "@id": `${SITE_URL}/#firm` },
+          description: "Revocable living trusts with a pour-over will and supporting documents, and help transferring a home and accounts into the trust.",
+          areaServed: "South Florida",
+          url: `${SITE_URL}/trusts/`,
         }}
       />
     </>

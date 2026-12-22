@@ -1,138 +1,349 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Phone, Sparkles, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown, Menu, Phone, Search, X } from "lucide-react";
+import { LANGUAGES, NAV, SITE } from "@/lib/site";
+import type { NavGroup } from "@/lib/site";
 
-const navLinks = [
-  { href: "/attorneys/", label: "Attorneys" },
-  { href: "/wills/", label: "Wills" },
-  { href: "/trusts/", label: "Trusts" },
-  { href: "/real-estate-law/", label: "Real Estate" },
-  { href: "/title-company/", label: "Title Company" },
-  { href: "/pricing/", label: "Pricing" },
-  { href: "/faq/", label: "FAQ" },
-];
+// The search dialog is loaded the first time it is opened.
+const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
+
+function Wordmark({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <Link href="/" onClick={onNavigate} className="group shrink-0 no-underline" aria-label={`${SITE.shortName}, home`}>
+      <span className="block font-serif text-[1.5rem] leading-none tracking-tight text-navy-900 sm:text-[1.72rem]">
+        Muroff, Milestone &amp; Milestone
+      </span>
+      <span className="mt-1.5 block text-[0.62rem] font-bold uppercase tracking-[0.26em] text-gold-700">
+        Attorneys at Law
+      </span>
+    </Link>
+  );
+}
+
+function DesktopMenu({ group, pathname }: { group: NavGroup; pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const id = `menu-${group.label.toLowerCase().replace(/\s+/g, "-")}`;
+  const current = group.items?.some((i) => i.href === pathname) ?? false;
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+
+  const hold = () => {
+    if (timer.current) clearTimeout(timer.current);
+  };
+  const enter = () => {
+    hold();
+    setOpen(true);
+  };
+  const leave = () => {
+    hold();
+    timer.current = setTimeout(() => setOpen(false), 140);
+  };
+
+  return (
+    <div
+      ref={wrap}
+      className="relative"
+      onMouseEnter={enter}
+      onMouseLeave={leave}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          setOpen(false);
+          wrap.current?.querySelector<HTMLButtonElement>("button")?.focus();
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[0.97rem] font-medium transition-colors hover:bg-navy-900/5 ${
+          current ? "text-gold-700" : "text-ink-900"
+        }`}
+      >
+        {group.label}
+        <ChevronDown size={15} aria-hidden className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+      </button>
+      <div
+        id={id}
+        hidden={!open}
+        className="absolute left-1/2 top-full z-50 w-[23rem] -translate-x-1/2 pt-3"
+      >
+        <ul className="animate-pop rounded-3xl border border-navy-900/10 bg-white p-2 shadow-card-hover">
+          {group.items?.map((item) => {
+            const inner = (
+              <>
+                <span className="flex items-center gap-1.5 font-semibold text-navy-900">
+                  {item.title}
+                  {item.external && <ArrowUpRight size={14} aria-hidden className="text-ink-400" />}
+                </span>
+                {item.sub && <span className="mt-0.5 block text-sm text-ink-500">{item.sub}</span>}
+              </>
+            );
+            const cls = "block rounded-2xl px-4 py-3 no-underline transition-colors hover:bg-gold-100";
+            return (
+              <li key={item.href}>
+                {item.external ? (
+                  <a href={item.href} rel="noopener" className={cls}>
+                    {inner}
+                  </a>
+                ) : (
+                  <Link href={item.href} className={cls} aria-current={item.href === pathname ? "page" : undefined}>
+                    {inner}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 export default function Header() {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
+  // Ctrl K (Cmd K on a Mac) opens search from anywhere; "/" does too outside a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /^(input|textarea|select)$/i.test((e.target as HTMLElement)?.tagName ?? "") || (e.target as HTMLElement)?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  // The phone menu covers the page: stop the page scrolling behind it and
+  // return focus to the button that opened it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const { overflow } = document.body.style;
+    const opener = menuButton.current;
+    document.body.style.overflow = "hidden";
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+  }, [menuOpen]);
 
   return (
     <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[1100] focus:rounded-full focus:bg-navy-900 focus:px-5 focus:py-3 focus:text-white"
+      >
+        Skip to the main content
+      </a>
+
       {/* Utility bar */}
-      <div className="bg-navy-950 text-white/80 text-xs">
-        <div className="container-site flex items-center justify-between gap-4 py-2">
-          <div className="flex items-center gap-4 min-w-0">
-            <a href="tel:+19544544522" className="flex items-center gap-1.5 hover:text-white transition-colors whitespace-nowrap no-underline text-white/80">
-              <Phone size={12} aria-hidden />
-              954.454.4522
+      <div className="bg-navy-950 text-[0.84rem] text-white/85">
+        <div className="container-site flex h-10 items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Phone size={14} aria-hidden className="shrink-0 text-white/60" />
+            <a href={`tel:${SITE.phones.broward.tel}`} className="whitespace-nowrap text-white/90 no-underline hover:text-white">
+              {SITE.phones.broward.display}
             </a>
-            <a href="tel:+13056822324" className="hidden sm:inline hover:text-white transition-colors whitespace-nowrap no-underline text-white/80">
-              305.682.2324
+            <span aria-hidden className="hidden text-white/40 sm:inline">•</span>
+            <a href={`tel:${SITE.phones.miamiDade.tel}`} className="hidden whitespace-nowrap text-white/90 no-underline hover:text-white sm:inline">
+              {SITE.phones.miamiDade.display}
             </a>
-            <span className="hidden lg:inline text-white/50">Mon–Fri 9:00am–5:00pm · Evenings by appointment</span>
+            <span className="ml-3 hidden whitespace-nowrap text-white/70 md:inline">{SITE.hours}</span>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="hidden md:inline text-white/50">EN | ES | RU | UA</span>
-            <a href="https://milestonetitlefl.com" rel="noopener" className="hover:text-white transition-colors whitespace-nowrap no-underline text-white/80">
-              Title Company: Milestone Title ↗
+          <div className="flex items-center gap-5">
+            <ul className="hidden items-center gap-4 lg:flex" aria-label="Languages spoken at the firm">
+              {LANGUAGES.map((l) => (
+                <li key={l.id}>
+                  {l.id === "en" ? (
+                    <span className="text-white" lang="en">
+                      {l.label}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/schedule/?lang=${l.id}`}
+                      lang={l.id}
+                      title={`Request a call in ${l.english}`}
+                      className="text-white/85 no-underline hover:text-white"
+                    >
+                      {l.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <a href={SITE.titleSite} rel="noopener" className="flex items-center gap-1 whitespace-nowrap text-white/90 no-underline hover:text-white">
+              Milestone Title
+              <ArrowUpRight size={14} aria-hidden />
             </a>
           </div>
         </div>
       </div>
 
       {/* Main bar */}
-      <header className="sticky top-0 z-50 bg-ivory-50/95 backdrop-blur border-b border-navy-900/5 shadow-header">
-        <div className="container-site flex items-center justify-between gap-6 h-[4.4rem]">
-          <Link href="/" className="group shrink-0 no-underline">
-            <span className="block font-serif text-[1.3rem] leading-none text-navy-800 tracking-tight">
-              Muroff, Milestone <span className="text-gold-500">&amp;</span> Milestone
-            </span>
-            <span className="block mt-1 text-[0.6rem] font-sans font-semibold uppercase tracking-[0.22em] text-ink-400 group-hover:text-gold-600 transition-colors">
-              Attorneys at Law · Since 1980
-            </span>
-          </Link>
+      <header className="sticky top-0 z-40 border-b border-navy-900/10 bg-ivory-50/95 backdrop-blur">
+        <div className="container-site flex h-[4.6rem] items-center justify-between gap-6 lg:h-[5.4rem]">
+          <Wordmark />
 
-          <nav className="hidden lg:flex items-center gap-0.5">
-            {navLinks.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="text-ink-700 hover:bg-navy-900/5 hover:text-navy-800 text-sm font-medium px-3 py-2 rounded-full transition-colors whitespace-nowrap no-underline"
-              >
-                {l.label}
-              </Link>
-            ))}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+            {NAV.map((group) =>
+              group.items ? (
+                <DesktopMenu key={group.label} group={group} pathname={pathname} />
+              ) : (
+                <Link
+                  key={group.label}
+                  href={group.href ?? "/"}
+                  aria-current={group.href === pathname ? "page" : undefined}
+                  className={`rounded-full px-3.5 py-2 text-[0.97rem] font-medium no-underline transition-colors hover:bg-navy-900/5 ${
+                    group.href === pathname ? "text-gold-700" : "text-ink-900"
+                  }`}
+                >
+                  {group.label}
+                </Link>
+              ),
+            )}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-3 shrink-0">
-            <Link
-              href="/milestone-complete/"
-              title="The Milestone Complete — closing + estate plan + TrusteeClear free"
-              className="flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-3.5 py-2 text-sm font-semibold text-gold-600 no-underline transition-colors hover:border-gold-500 hover:bg-gold-500/20"
+          <div className="flex items-center gap-2 lg:gap-4">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search the site"
+              aria-keyshortcuts="Control+K"
+              className="flex h-11 items-center gap-2 rounded-full px-3 text-ink-900 transition-colors hover:bg-navy-900/5"
             >
-              <Sparkles size={13} aria-hidden />
-              The Complete
+              <Search size={20} aria-hidden />
+              <span className="kbd hidden xl:inline-flex">Ctrl K</span>
+            </button>
+            <Link href="/schedule/" className="btn-gold btn-sm hidden !py-3 lg:inline-flex">
+              Book a free call
             </Link>
-            <Link href="/schedule/" className="btn-gold !py-2.5 !px-5 !text-sm">
-              Free Consultation
-            </Link>
+            <button
+              ref={menuButton}
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open the menu"
+              aria-expanded={menuOpen}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-navy-900 transition-colors hover:bg-navy-900/5 lg:hidden"
+            >
+              <Menu size={26} aria-hidden />
+            </button>
           </div>
-
-          <button
-            onClick={() => setOpen(true)}
-            className="lg:hidden flex flex-col gap-[5px] p-2.5 rounded-full border border-navy-900/15 bg-transparent cursor-pointer ml-auto"
-            aria-label="Open menu"
-          >
-            <span className="block w-5 h-0.5 bg-navy-800 rounded" />
-            <span className="block w-5 h-0.5 bg-navy-800 rounded" />
-            <span className="block w-5 h-0.5 bg-navy-800 rounded" />
-          </button>
         </div>
       </header>
 
-      {/* Mobile menu overlay */}
-      {open && (
-        <div className="fixed inset-0 z-[999] section-navy backdrop-blur-xl flex flex-col items-center justify-center">
-          <div className="text-center px-8 w-full max-w-sm">
+      {/* Phone menu */}
+      {menuOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[900] overflow-y-auto bg-ivory-50 animate-fade lg:hidden">
+          <div className="container-site flex h-[4.6rem] items-center justify-between">
+            <Wordmark onNavigate={() => setMenuOpen(false)} />
             <button
-              onClick={() => setOpen(false)}
-              className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center mx-auto mb-10 border border-white/15 cursor-pointer"
-              aria-label="Close menu"
+              ref={closeButton}
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close the menu"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-navy-900 hover:bg-navy-900/5"
             >
-              <X size={18} aria-hidden />
+              <X size={26} aria-hidden />
             </button>
-            <nav className="flex flex-col gap-1 mb-8">
-              {navLinks.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  onClick={() => setOpen(false)}
-                  className="text-white text-2xl font-serif py-2.5 border-b border-white/10 block hover:text-gold-300 transition-colors no-underline"
-                >
-                  {l.label}
-                </Link>
-              ))}
-              <Link
-                href="/milestone-complete/"
-                onClick={() => setOpen(false)}
-                className="text-gold-300 text-2xl font-serif py-2.5 border-b border-white/10 block hover:text-white transition-colors no-underline"
-              >
-                The Complete ✦
-              </Link>
-              <Link
-                href="/contact/"
-                onClick={() => setOpen(false)}
-                className="text-white text-2xl font-serif py-2.5 border-b border-white/10 block hover:text-gold-300 transition-colors no-underline"
-              >
+          </div>
+          <nav className="container-site pb-10" aria-label="Main, on a phone">
+            {NAV.map((group) => (
+              <div key={group.label} className="border-b border-navy-900/10 py-4">
+                {group.items ? (
+                  <>
+                    <p className="eyebrow">{group.label}</p>
+                    <ul className="mt-2">
+                      {group.items.map((item) => (
+                        <li key={item.href}>
+                          {item.external ? (
+                            <a href={item.href} rel="noopener" className="flex items-center gap-1.5 py-2 font-serif text-[1.6rem] leading-tight text-navy-900 no-underline">
+                              {item.title}
+                              <ArrowUpRight size={18} aria-hidden className="text-ink-400" />
+                            </a>
+                          ) : (
+                            <Link href={item.href} onClick={() => setMenuOpen(false)} className="block py-2 font-serif text-[1.6rem] leading-tight text-navy-900 no-underline">
+                              {item.title}
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <Link href={group.href ?? "/"} onClick={() => setMenuOpen(false)} className="block py-1 font-serif text-[1.6rem] leading-tight text-navy-900 no-underline">
+                    {group.label}
+                  </Link>
+                )}
+              </div>
+            ))}
+            <div className="border-b border-navy-900/10 py-4">
+              <Link href="/contact/" onClick={() => setMenuOpen(false)} className="block py-1 font-serif text-[1.6rem] leading-tight text-navy-900 no-underline">
                 Contact
               </Link>
-            </nav>
-            <Link href="/schedule/" onClick={() => setOpen(false)} className="btn-gold w-full justify-center">
-              Free Consultation
-            </Link>
-          </div>
+            </div>
+
+            <div className="mt-7 flex flex-col gap-3">
+              <Link href="/schedule/" onClick={() => setMenuOpen(false)} className="btn-gold w-full">
+                Book a free call
+              </Link>
+              <a href={`tel:${SITE.phones.broward.tel}`} className="btn-ghost w-full">
+                <Phone size={17} aria-hidden />
+                {SITE.phones.broward.display}
+              </a>
+            </div>
+
+            <p className="eyebrow mt-8">Request a call in</p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {LANGUAGES.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/schedule/?lang=${l.id}`} lang={l.id} onClick={() => setMenuOpen(false)} className="chip no-underline">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 text-sm text-ink-500">{SITE.hoursLong}</p>
+          </nav>
         </div>
       )}
+
+      {searchOpen && <CommandPalette onClose={closeSearch} />}
     </>
   );
 }
