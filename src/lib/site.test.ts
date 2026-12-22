@@ -7,7 +7,7 @@ import { HOME_LAYERS, PLANNER_TOPICS } from "./planner";
 import { QUESTIONS } from "./questions";
 import { buildScope } from "./scope";
 import { search, SEARCH_DEFAULTS, SEARCH_INDEX } from "./search-index";
-import { NAV } from "./site";
+import { LANGUAGES, LANGUAGES_SENTENCE, NAV } from "./site";
 
 /** Every page and component file under src, as [path, text]. */
 function sources(dir: string, out: [string, string][] = []): [string, string][] {
@@ -198,6 +198,14 @@ describe("what the site says", () => {
     const banned = /\b(specialist|specializ\w+|expert|expertise|evenings?|weekends?)\b/i;
     const found = pages.filter(([, text]) => banned.test(text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))).map(([file]) => file);
     expect(found).toEqual([]);
+  });
+
+  it("names the languages the firm's staff speak: English, Russian and Ukrainian", () => {
+    expect(LANGUAGES.map((l) => l.id)).toEqual(["en", "ru", "uk"]);
+    expect(LANGUAGES_SENTENCE).toBe("English, Russian and Ukrainian");
+    const other = pages.filter(([, text]) => /spanish|español|four languages/i.test(text)).map(([file]) => file);
+    expect(other).toEqual([]);
+    expect(QUESTIONS.some((x) => /spanish/i.test(x.a))).toBe(false);
   });
 
   it("keeps the two suited-adviser photographs off the site", () => {

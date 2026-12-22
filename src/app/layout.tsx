@@ -16,7 +16,7 @@ const instrumentSerif = Instrument_Serif({
 });
 
 const description =
-  "Wills, trusts and real estate law in Hallandale Beach, serving South Florida since 1980. Published flat fees, four languages and a free 20-minute call with an attorney.";
+  "Wills, trusts and real estate law in Hallandale Beach, serving South Florida since 1980. Published flat fees, service in English, Russian and Ukrainian, and a free 20-minute call with an attorney.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

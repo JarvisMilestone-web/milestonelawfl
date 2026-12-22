@@ -30,7 +30,7 @@ const firstCall = [
   { n: "02", title: "Twenty minutes, by phone.", body: "You pick the time. An attorney calls the number you give." },
   { n: "03", title: "It creates no engagement.", body: "The firm represents you only after a written agreement." },
   { n: "04", title: "Bring questions, not documents.", body: "A broad topic is enough. Please keep records until the firm asks for them." },
-  { n: "05", title: "Four languages, on request.", body: "Ask for Spanish, Russian or Ukrainian and we confirm who is available." },
+  { n: "05", title: "English, Russian or Ukrainian.", body: "Ask for Russian or Ukrainian when you book and we confirm who is available." },
 ];
 
 export default function HomePage() {
@@ -426,7 +426,7 @@ export default function HomePage() {
           ],
           priceRange: "$$",
           areaServed: ["Broward County", "Miami-Dade County", "South Florida"],
-          knowsLanguage: ["en", "es", "ru", "uk"],
+          knowsLanguage: LANGUAGES.map((l) => l.id),
           foundingDate: "1980",
           knowsAbout: ["Estate planning", "Wills", "Revocable living trusts", "Real estate law", "Deeds"],
         }}

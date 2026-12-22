@@ -1,4 +1,4 @@
-import { FIRM } from "./scheduler/config";
+import { FIRM, OFFERED_LANGUAGES } from "./scheduler/config";
 
 /**
  * The facts every page repeats: who the firm is, where it is and how to reach
@@ -37,14 +37,19 @@ export const SITE = {
   titleCompany: "Milestone Title, Co.",
 } as const;
 
-export const LANGUAGES = [
-  { id: "en", label: "English", english: "English" },
-  { id: "es", label: "Español", english: "Spanish" },
-  { id: "ru", label: "Русский", english: "Russian" },
-  { id: "uk", label: "Українська", english: "Ukrainian" },
-] as const;
+const LANGUAGE_NAMES: Record<string, { label: string; english: string }> = {
+  en: { label: "English", english: "English" },
+  ru: { label: "Русский", english: "Russian" },
+  uk: { label: "Українська", english: "Ukrainian" },
+};
 
-export type LanguageId = (typeof LANGUAGES)[number]["id"];
+/** The languages spoken at the firm, in the order the site shows them. */
+export const LANGUAGES = OFFERED_LANGUAGES.filter((id) => id in LANGUAGE_NAMES).map((id) => ({ id, ...LANGUAGE_NAMES[id] }));
+
+/** "English, Russian and Ukrainian" */
+export const LANGUAGES_SENTENCE = LANGUAGES.map((l) => l.english)
+  .join(", ")
+  .replace(/, ([^,]*)$/, " and $1");
 
 export interface NavLink {
   href: string;

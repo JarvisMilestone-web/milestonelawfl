@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Phone } from "lucide-react";
+import { LANGUAGES } from "@/lib/site";
 
 /**
  * The booking flow for the free 20-minute attorney call.
@@ -44,12 +45,6 @@ const TOPICS = [
   { id: "help-me-choose", label: "Help me choose", hint: "Speak with the intake team" },
 ] as const;
 
-const LANGUAGES = [
-  { id: "en", label: "English" },
-  { id: "es", label: "Español" },
-  { id: "ru", label: "Русский" },
-  { id: "uk", label: "Українська" },
-] as const;
 
 const timeIn = (ms: number, zone: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(ms);

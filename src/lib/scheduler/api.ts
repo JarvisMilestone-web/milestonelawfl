@@ -1,4 +1,4 @@
-import { FIRM, INITIAL_CALL, OFFICE, TEXT_REMINDERS_ENABLED } from "./config";
+import { FIRM, INITIAL_CALL, OFFERED_LANGUAGES, OFFICE, TEXT_REMINDERS_ENABLED } from "./config";
 import { canBook } from "./runtime";
 import type { Runtime } from "./runtime";
 import { dateKey } from "./time";
@@ -31,7 +31,7 @@ export interface ApiResult {
   body: Record<string, unknown>;
 }
 
-const LANGUAGES: readonly Language[] = ["en", "es", "ru", "uk"];
+const LANGUAGES: readonly Language[] = OFFERED_LANGUAGES;
 const TOPICS: readonly Topic[] = ["wills-trusts", "real-estate", "deed-review", "help-me-choose"];
 
 const text = (v: unknown, max: number): string | null => {

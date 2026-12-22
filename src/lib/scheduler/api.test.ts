@@ -177,9 +177,22 @@ describe("booking API", () => {
     expect(ctx.ledger.pendingJobs("MM-1042").map((j) => j.kind)).toContain("confirmation");
   });
 
+  it("accepts the languages the firm's staff speak, and no other", async () => {
+    const ctx = demo();
+    const callback = { firstName: "Alex", phone: "(954) 555-0142", topic: "real-estate" };
+    for (const language of ["en", "ru", "uk"]) {
+      expect((await postCallback(ctx, { ...callback, language, idempotencyKey: `lang-${language}` })).status).toBe(200);
+    }
+    // Spanish is not offered: a hand-made request for it is refused, for a callback and for a booking.
+    expect(await postCallback(ctx, { ...callback, language: "es", idempotencyKey: "lang-es" })).toMatchObject({ status: 400, body: { field: "language" } });
+    const { holdId, challenge, code } = await holdAndCode(ctx);
+    const refused = await postAppointment(ctx, { ...person, language: "es", holdId, challenge, code, idempotencyKey: "k-es" });
+    expect(refused).toMatchObject({ status: 400, body: { field: "language" } });
+  });
+
   it("records a callback, validates it, and never claims success on a storage failure", async () => {
     const ctx = demo();
-    const request = { firstName: "Alex", phone: "(954) 555-0142", language: "es", topic: "real-estate", idempotencyKey: "cb1" };
+    const request = { firstName: "Alex", phone: "(954) 555-0142", language: "ru", topic: "real-estate", idempotencyKey: "cb1" };
     expect(await postCallback(ctx, request)).toMatchObject({ status: 200, body: { ref: "CB-08" } });
     expect(await postCallback(ctx, { ...request, phone: "nope" })).toMatchObject({ status: 400, body: { field: "phone" } });
     ctx.ledger.failCallbackStorage = true;

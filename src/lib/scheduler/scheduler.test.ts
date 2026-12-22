@@ -281,7 +281,7 @@ describe("staff desk and outages", () => {
     ledger.setSync("attorney-1", "stale", NOW);
     expect(await starts(ledger)).toEqual([]);
     expect(await ledger.placeHold({ serviceId: ONE.id, start: SLOT, sessionKey: "s1", now: NOW })).toMatchObject({ ok: false, reason: "paused" });
-    const callback = await ledger.requestCallback({ firstName: "Alex", phone: "(954) 555-0142", language: "es", topic: "real-estate", idempotencyKey: "cb1", now: NOW });
+    const callback = await ledger.requestCallback({ firstName: "Alex", phone: "(954) 555-0142", language: "uk", topic: "real-estate", idempotencyKey: "cb1", now: NOW });
     expect(callback.ref).toBe("CB-08");
     ledger.setSync("attorney-1", "ok", NOW);
     expect(await starts(ledger)).toContain(SLOT);

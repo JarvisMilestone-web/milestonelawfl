@@ -53,6 +53,15 @@ export const FIRM = {
 } as const;
 
 /**
+ * The languages the firm's staff speak: English, Russian and Ukrainian.
+ *
+ * This list is what the website shows and what booking and callback requests
+ * accept. Spanish is not offered. (The Language type and the database still
+ * recognise "es", so nothing stored earlier becomes invalid.)
+ */
+export const OFFERED_LANGUAGES: readonly Language[] = ["en", "ru", "uk"];
+
+/**
  * Languages whose email copy the firm has read and approved.
  *
  * Spanish, Russian and Ukrainian copy exists in emails.ts as DRAFTS written

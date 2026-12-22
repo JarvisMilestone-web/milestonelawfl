@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Languages, Scale } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
 import { JsonLd, PageHero, RowFact } from "@/components/ui";
-import { SITE, SITE_URL } from "@/lib/site";
+import { LANGUAGES_SENTENCE, SITE, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Attorneys",
@@ -119,7 +119,7 @@ export default function AttorneysPage() {
               Help in your language. Advice from an attorney.
             </h2>
             <div className="mt-4">
-              <RowFact icon={Languages} title="English, Spanish, Russian and Ukrainian" sub="Ask when you book and we confirm who is available for your call" />
+              <RowFact icon={Languages} title={LANGUAGES_SENTENCE} sub="Ask when you book and we confirm who is available for your call" />
               <RowFact icon={Scale} title="Legal advice comes from the attorneys" sub="Staff help with conversation and documents, not with legal judgment" />
             </div>
             <Link href="/schedule/" className="btn-gold mt-7">

@@ -1,5 +1,5 @@
 import { figure } from "./fees";
-import { SITE } from "./site";
+import { LANGUAGES_SENTENCE, SITE } from "./site";
 
 /**
  * The firm's approved answers to common questions.
@@ -62,7 +62,7 @@ export const QUESTIONS: readonly Question[] = [
     id: "languages",
     topic: "first-call",
     q: "Which languages do you work in?",
-    a: "English, Spanish, Russian and Ukrainian. Tell us your preference when you book and we confirm who is available for your call. Legal advice always comes from an attorney.",
+    a: `${LANGUAGES_SENTENCE}. Tell us your preference when you book and we confirm who is available for your call. Legal advice always comes from an attorney.`,
     source: { href: "/attorneys/", label: "Attorneys" },
   },
   {
