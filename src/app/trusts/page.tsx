@@ -54,7 +54,7 @@ export default function TrustsPage() {
               What it costs
             </h2>
             <div className="mt-4">
-              <FeeList ids={["trust-package", "trust-package-beneficiary", "trust-package-joint", "trust-package-separate", "trust", "deed-into-trust"]} />
+              <FeeList ids={["trust-package", "trust-package-beneficiary", "trust-package-joint", "trust-package-separate", "trust", "trust-joint", "deed-into-trust"]} />
             </div>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/schedule/?topic=wills-trusts" className="btn-gold">

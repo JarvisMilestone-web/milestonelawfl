@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import HeroSlider from "@/components/HeroSlider";
 import Photo from "@/components/Photo";
-import ScopeCompare from "@/components/ScopeCompare";
+import FeeGlance from "@/components/FeeGlance";
 import { Eyebrow, JsonLd, RowLink } from "@/components/ui";
 import { LANGUAGES, SITE, SITE_URL } from "@/lib/site";
 
@@ -216,17 +216,22 @@ export default function HomePage() {
         <div className="container-site">
           <Eyebrow parts={["Fees", "From one register"]} />
           <h2 id="fees" className="display mt-5">
-            Compare the <em>scope first.</em>
+            Know the fee <em>before you call.</em>
           </h2>
           <p className="lede mt-5 max-w-3xl">
-            Flat fees, published before you call. See what each one covers, then compare the numbers.
+            Flat fees for wills, trusts, single documents, deeds and closings, published before you call. Six starting
+            points are below; the fees page lists every document and service.
           </p>
           <div className="mt-10">
-            <ScopeCompare />
+            <FeeGlance />
           </div>
-          <p className="mt-8">
+          <p className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
             <Link href="/pricing/" className="link-quiet inline-flex items-center gap-2 text-[1.05rem]">
               See every published fee
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+            <Link href="/pricing/#builder" className="link-quiet inline-flex items-center gap-2 text-[1.05rem]">
+              Add up your own list
               <ArrowRight size={17} aria-hidden />
             </Link>
           </p>

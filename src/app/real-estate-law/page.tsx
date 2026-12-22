@@ -99,9 +99,9 @@ export default function RealEstateLawPage() {
 
           <div className="panel panel-pad self-start">
             <p className="eyebrow">Published flat fees</p>
-            <h3 className="title-lg mt-3">Deed fees</h3>
+            <h3 className="title-lg mt-3">Deeds and closings</h3>
             <div className="mt-4">
-              <FeeList ids={["deed", "lady-bird-deed", "deed-into-trust", "title-search"]} />
+              <FeeList ids={["deed", "lady-bird-deed", "deed-into-trust", "title-search", "closing", "contract-review", "commercial"]} />
             </div>
             <p className="mt-5 text-sm leading-relaxed text-ink-500">
               Recording charges and documentary stamp tax are paid to the county and the state and are separate from the

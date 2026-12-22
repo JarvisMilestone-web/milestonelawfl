@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AGENDA_LIMIT, withItem, withoutItem } from "./agenda";
-import { aloneRate, fee, FEES, figure, packageRate, price, priceNote } from "./fees";
+import { aloneRate, fee, FEE_GROUP_ORDER, FEE_PACKAGES, FEES, figure, lowestIn, packageRate, price, priceNote } from "./fees";
 import { HOME_LAYERS, PLANNER_TOPICS } from "./planner";
 import { QUESTIONS } from "./questions";
 import { PRIVATE_ROUTES, PUBLIC_ROUTES } from "./routes";
@@ -37,6 +37,10 @@ describe("fee register", () => {
     expect(priceNote("poa")).toBe("$225 when added to a package");
     expect(priceNote("lady-bird-deed")).toBe("$395 + recording on its own");
     expect(priceNote("will")).toBeNull();
+    // A figure that is the least the work costs says so; work without a flat fee is quoted.
+    expect(price("closing")).toBe("From $895");
+    expect(price("commercial")).toBe("Ask for a written quote");
+    expect(lowestIn("documents")).toBe(295);
   });
 
   it("says a quote is needed when a figure is not settled, and never shows a guess", () => {
@@ -53,6 +57,33 @@ describe("fee register", () => {
     expect(aloneRate("deed-into-trust")).toEqual([400, 495]);
   });
 
+  it("gives a deed into the trust its lower figure only beside a trust package", () => {
+    expect(priceNote("deed-into-trust")).toBe("$275 + recording with a trust package");
+    expect(packageRate("deed-into-trust", "trust-package")).toEqual([275, 275]);
+    expect(packageRate("deed-into-trust", "trust-package-joint")).toEqual([275, 275]);
+    expect(packageRate("deed-into-trust", "estate-plan")).toEqual([400, 495]);
+    expect(packageRate("deed-into-trust")).toEqual([400, 495]);
+  });
+
+  it("shows every package on the fees page once, with what it holds", () => {
+    const shown = FEE_PACKAGES.flatMap((p) => [p.id, ...p.variants]).sort();
+    const packages = FEES.filter((f) => f.group === "plans" || f.group === "trusts").map((f) => f.id).sort();
+    expect(shown).toEqual(packages);
+    for (const p of FEE_PACKAGES) {
+      expect(fee(p.id).includes?.length ?? 0, p.id).toBeGreaterThanOrEqual(3);
+      if (p.addOn) expect(fee(p.addOn).withPackage, p.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("leaves no kind of fee off the fees page", () => {
+    const page = readFileSync("src/app/pricing/page.tsx", "utf8");
+    const listed = Array.from(page.match(/const LISTED: readonly FeeGroup\[\] = \[([^\]]*)\]/)?.[1].matchAll(/"(\w+)"/g) ?? []).map((m) => m[1]);
+    expect(page).toContain("<FeePackages />");
+    expect(["plans", "trusts", ...listed].sort()).toEqual([...FEE_GROUP_ORDER].sort());
+    // Each fee has a line a search result or another page can link to.
+    expect(page).toContain("<FeeList ids={feesIn(group).map((f) => f.id)} anchors />");
+  });
+
   it("is the only place a dollar figure is typed", () => {
     const typed = pages.filter(([, text]) => /\$\d/.test(text)).map(([file]) => file);
     expect(typed).toEqual([]);
@@ -64,6 +95,14 @@ describe("scope builder", () => {
     const scope = buildScope(["will", "poa"]);
     expect(scope.lines.map((l) => l.id)).toEqual(["will", "poa"]);
     expect(scope.alone).toEqual({ low: 990, high: 990, recording: false });
+  });
+
+  it("sets the will package beside a will and a power of attorney, which is all it holds", () => {
+    const scope = buildScope(["will", "poa"]);
+    expect(scope.packages.map((p) => p.id)).toEqual(["will-package"]);
+    expect(scope.packages[0]).toMatchObject({ amount: 750, low: 750, high: 750, extra: [] });
+    // One more document and the will package no longer covers the list.
+    expect(buildScope(["will", "poa", "living-will"]).packages.map((p) => p.id)).toEqual(["estate-plan"]);
   });
 
   it("shows the full estate plan beside a will with its companion documents", () => {
@@ -82,12 +121,24 @@ describe("scope builder", () => {
     expect(scope.alone).toEqual({ low: 595 + 395 + 395, high: 595 + 395 + 395, recording: true });
   });
 
-  it("does not add a will again to a trust package, which comes with a pour-over will", () => {
-    const scope = buildScope(["trust", "will", "poa"]);
+  it("adds nothing to a trust package for the will and planning documents it comes with", () => {
+    const scope = buildScope(["trust", "will", "poa", "healthcare-poa", "living-will"]);
+    expect(scope.packages.map((p) => p.id)).toEqual(["trust-package"]);
+    expect(scope.packages[0].covered).toEqual([
+      "Last will and testament",
+      "Power of attorney",
+      "Healthcare power of attorney",
+      "Living will and advance directives",
+      "Revocable living trust",
+    ]);
+    expect(scope.packages[0]).toMatchObject({ amount: 2000, low: 2000, high: 2000, extra: [] });
+  });
+
+  it("adds a deed into the trust to a trust package at the package figure", () => {
+    const scope = buildScope(["trust", "deed-into-trust"]);
     const trust = scope.packages.find((p) => p.id === "trust-package");
-    expect(trust?.covered).toEqual(["Last will and testament", "Revocable living trust"]);
-    expect(trust?.extra.map((e) => e.id)).toEqual(["poa"]);
-    expect(trust?.low).toBe(2000 + 225);
+    expect(trust?.extra.map((e) => [e.id, e.low, e.high])).toEqual([["deed-into-trust", 275, 275]]);
+    expect(trust).toMatchObject({ low: 2275, high: 2275, recording: true });
   });
 
   it("carries a price range through to the total", () => {

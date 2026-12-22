@@ -23,12 +23,18 @@ export const SCOPE_CHOICES = [
 
 export type ScopeChoice = (typeof SCOPE_CHOICES)[number];
 
-/** Which choices each published package takes the place of. */
-const PACKAGES: { id: string; covers: readonly ScopeChoice[]; needs: number; requires?: ScopeChoice }[] = [
+/**
+ * Which choices each published package takes the place of, following what the
+ * fee register says the package holds. "only" marks a package that is shown
+ * just when it covers the whole list, so a smaller package is never set beside
+ * a list it cannot finish.
+ */
+const PACKAGES: { id: string; covers: readonly ScopeChoice[]; needs: number; requires?: ScopeChoice; only?: boolean }[] = [
+  { id: "will-package", covers: ["will", "poa"], needs: 2, requires: "will", only: true },
   { id: "estate-plan", covers: ["will", "poa", "healthcare-poa", "living-will"], needs: 2, requires: "will" },
-  { id: "living-will-package", covers: ["healthcare-poa", "living-will"], needs: 2 },
-  // A trust package comes with a pour-over will, so a will is not added again.
-  { id: "trust-package", covers: ["trust", "will"], needs: 1, requires: "trust" },
+  { id: "living-will-package", covers: ["poa", "healthcare-poa", "living-will"], needs: 2 },
+  // A trust package comes with a pour-over will and the planning documents, so none of them is added again.
+  { id: "trust-package", covers: ["trust", "will", "poa", "healthcare-poa", "living-will"], needs: 1, requires: "trust" },
 ];
 
 export interface ScopeLine {
@@ -84,11 +90,13 @@ export function buildScope(chosen: readonly ScopeChoice[]): Scope {
     const covered = picked.filter((c) => pkg.covers.includes(c));
     if (covered.length < pkg.needs) continue;
     if (pkg.requires && !picked.includes(pkg.requires)) continue;
+    if (pkg.only && covered.length !== picked.length) continue;
     // A smaller package is not offered when a larger one already applies.
-    if (pkg.id === "living-will-package" && picked.includes("will")) continue;
+    if (pkg.id === "living-will-package" && (picked.includes("will") || picked.includes("trust"))) continue;
+    if (pkg.id === "estate-plan" && (picked.includes("trust") || packages.some((p) => p.id === "will-package"))) continue;
     const item = fee(pkg.id);
     if (typeof item.amount !== "number") continue;
-    const extra = picked.filter((c) => !pkg.covers.includes(c)).map((id) => line(id, packageRate(id) ?? [0, 0]));
+    const extra = picked.filter((c) => !pkg.covers.includes(c)).map((id) => line(id, packageRate(id, pkg.id) ?? [0, 0]));
     packages.push({
       id: pkg.id,
       name: item.name,

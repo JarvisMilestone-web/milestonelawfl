@@ -47,7 +47,7 @@ export default function WillsPage() {
               What it costs
             </h2>
             <div className="mt-4">
-              <FeeList ids={["will", "will-package", "will-package-couple", "estate-plan", "estate-plan-couple", "living-will-package"]} />
+              <FeeList ids={["will", "will-package", "will-package-couple", "estate-plan", "estate-plan-couple", "living-will-package", "poa", "healthcare-poa", "living-will"]} />
             </div>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/schedule/?topic=wills-trusts" className="btn-gold">

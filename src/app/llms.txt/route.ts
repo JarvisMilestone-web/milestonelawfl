@@ -36,7 +36,7 @@ export function GET() {
     lines.push("", `### ${FEE_GROUPS[group].title}`);
     for (const f of feesIn(group)) {
       const note = priceNote(f);
-      lines.push(`- ${f.name}${f.line ? ` (${f.line.toLowerCase()})` : ""}: ${price(f)}${note ? `; ${note}` : ""}`);
+      lines.push(`- ${f.name}${f.line ? ` (${f.line.toLowerCase()})` : ""}: ${price(f)}${note ? `; ${note}` : ""}${f.includes ? `. Includes: ${f.includes.join("; ")}` : ""}`);
     }
   }
   lines.push("", "Recording charges and state tax on deeds are paid to the county and the state and are separate. A client's own fee is set out in a written agreement before work begins.");
