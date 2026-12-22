@@ -3,10 +3,13 @@
 -- Run against a database that has the scheduler migrations applied. The block
 -- creates two test attorneys, exercises every operation, then RAISES its report
 -- on purpose so that everything it did is rolled back. A result that starts
--- with "LEDGER_REPORT" and shows "pass": true on all 48 lines is a pass.
+-- with "LEDGER_REPORT" and shows "pass": true on all 59 lines is a pass.
 -- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
 -- notices and the manage-link lookup (0004); 37-45 cover telling the office
--- (0005); 46-48 cover the request limits (0006).
+-- (0005); 46-48 cover the request limits (0006); 49-52 cover what the staff
+-- desk reads and its callback queue (0008); 53-59 cover time off the calendar
+-- (0009). On a database without 0009 the last seven are replaced by one line
+-- that says they were not run, with "pass": null: 52 passes and that line.
 --
 -- The two sequences still advance (sequences do not roll back).
 -- On a database with no real bookings, reset them afterwards:
@@ -26,6 +29,8 @@ declare
   hz jsonb; c2 jsonb; c3 jsonb; ref2 text; ref3 text; jb jsonb; jid uuid; jid2 uuid; st text; i int;
   v timestamptz := date_trunc('day', now()) + interval '17 days 15 hours';
   ho jsonb; co jsonb; refo text;
+  u timestamptz := date_trunc('day', now()) + interval '19 days 15 hours';
+  hd jsonb; cd jsonb; refd text; cbref text; rid text; bid uuid; hb jsonb; d date;
   contact jsonb := '{"first_name":"Test","last_name":"Visitor","phone":"(954) 555-0142","email":"test@example.com","language":"en","sms_consent":false,"verified_channel":"email"}';
 begin
   -- The real calendar has its own call line (0007). Set it aside for this run,
@@ -294,5 +299,109 @@ begin
     and (select relrowsecurity from pg_class where oid = 'public.sched_rate'::regclass);
   r := r || jsonb_build_object('t','48 only the service role can count requests','pass', ok);
 
+
+  -- ---- the staff desk: what it reads, and the callback queue (0008) ------------
+  hd := sched_place_hold('initial-call', u, 'd1');
+  cd := sched_confirm((hd->>'hold_id')::uuid, 'd1', 'k-d1', contact, 'wills-trusts');
+  refd := cd->>'ref';
+  rid := hd->>'resource_id';
+  jb := sched_desk_overview(30);
+  select e into res from jsonb_array_elements(jb->'appointments') e where e->>'ref' = refd;
+  res2 := sched_desk_overview(1);
+  select count(*) into n from jsonb_array_elements(res2->'appointments') e where e->>'ref' = refd;
+  select count(*) into n2 from jsonb_array_elements(jb->'resources') e where e->>'id' = 'test-att-1' and (e->>'active')::boolean;
+  r := r || jsonb_build_object('t','49 the desk sees a booked call with who to phone, inside the days asked for','pass',
+    res->>'status' = 'confirmed' and res->>'first_name' = 'Test' and res->>'last_name' = 'Visitor'
+    and res->>'phone' = '(954) 555-0142' and res->>'email' = 'test@example.com' and res->>'language' = 'en'
+    and res->>'topic' = 'wills-trusts' and (res->>'starts_at')::timestamptz = u and n = 0 and n2 = 1
+    and (jb->>'office_failed')::int = 1);
+
+  select public_ref into cbref from sched_callbacks where first_name = 'Sam';
+  select e into res from jsonb_array_elements(jb->'callbacks') e where e->>'ref' = cbref;
+  res2 := sched_desk_callback(cbref, 'take', 'staff@example.com');
+  jb := sched_desk_overview(14);
+  select e into hb from jsonb_array_elements(jb->'callbacks') e where e->>'ref' = cbref;
+  r := r || jsonb_build_object('t','50 taking a callback puts a name on it','pass',
+    res->>'status' = 'open' and res->>'owner' is null and res->>'phone' = '305 555 0199' and res->>'language' = 'uk'
+    and (res2->>'ok')::boolean and res2->>'status' = 'assigned' and res2->>'owner' = 'staff@example.com'
+    and hb->>'status' = 'assigned' and hb->>'owner' = 'staff@example.com');
+
+  res := sched_desk_callback(cbref, 'done', 'other@example.com');
+  res2 := sched_desk_callback(cbref, 'reopen', 'staff@example.com');
+  select count(*) filter (where actor <> 'visitor'), count(*) filter (where actor = 'visitor') into n, n2
+    from sched_audit where action like 'callback-%' and detail->>'ref' = cbref;
+  r := r || jsonb_build_object('t','51 a callback can be finished and reopened, and every step is recorded','pass',
+    res->>'status' = 'done' and res->>'owner' = 'staff@example.com'
+    and res2->>'status' = 'open' and res2->>'owner' is null and n = 3 and n2 = 1);
+
+  res := sched_desk_callback(cbref, 'take', '  ');
+  res2 := sched_desk_callback('CB-0', 'take', 'staff@example.com');
+  jb := sched_desk_callback(cbref, 'remove', 'staff@example.com');
+  ok := not has_function_privilege('anon', 'public.sched_desk_overview(integer)', 'execute')
+    and not has_function_privilege('authenticated', 'public.sched_desk_overview(integer)', 'execute')
+    and not has_function_privilege('anon', 'public.sched_desk_callback(text,text,text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.sched_desk_callback(text,text,text)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_desk_overview(integer)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_desk_callback(text,text,text)', 'execute');
+  r := r || jsonb_build_object('t','52 the desk refuses a nameless, unknown or made-up request, and only the service role can call it','pass',
+    res->>'reason' = 'no-actor' and res2->>'reason' = 'not-found' and jb->>'reason' = 'invalid' and ok);
+
+  -- ---- the staff desk: time off the calendar (0009) ---------------------------
+  if to_regprocedure('public.sched_desk_block(text,timestamptz,timestamptz,text,text)') is null then
+    r := r || jsonb_build_object('t','53-59 time off the calendar (0009) is not applied to this database: not run','pass', null);
+  else
+    res := sched_desk_block(rid, u - interval '1 hour', u + interval '1 hour', 'Court', 'staff@example.com');
+    select count(*) into n from sched_allocations where kind = 'block';
+    r := r || jsonb_build_object('t','53 blocking time over a booked call is refused and names the call','pass',
+      not (res->>'ok')::boolean and res->>'reason' = 'has-booking' and res->'refs' ? refd and n = 0);
+
+    res := sched_desk_block(rid, u + interval '1 day', u + interval '1 day 2 hours', '  Court hearing  ', 'staff@example.com');
+    bid := (res->>'id')::uuid;
+    hb := sched_place_hold('initial-call', u + interval '1 day', 'd2');
+    jb := sched_desk_overview(30);
+    select e into res2 from jsonb_array_elements(jb->'blocks') e where e->>'id' = bid::text;
+    r := r || jsonb_build_object('t','54 blocked time is listed and that line is no longer offered','pass',
+      (res->>'ok')::boolean and (hb->>'ok')::boolean and hb->>'resource_id' <> rid
+      and res2->>'resource_id' = rid and res2->>'note' = 'Court hearing' and (res2->>'from')::timestamptz = u + interval '1 day');
+
+    hb := sched_place_hold('initial-call', u + interval '2 days', 'd3');
+    res := sched_desk_block(hb->>'resource_id', u + interval '2 days', u + interval '2 days 1 hour', null, 'staff@example.com');
+    r := r || jsonb_build_object('t','55 blocking time someone is in the middle of booking is refused','pass',
+      (hb->>'ok')::boolean and not (res->>'ok')::boolean and res->>'reason' = 'held');
+
+    res := sched_desk_block(rid, u + interval '3 days', u + interval '3 days', null, 'staff@example.com');
+    res2 := sched_desk_block('no-such-line', u + interval '3 days', u + interval '3 days 1 hour', null, 'staff@example.com');
+    jb := sched_desk_block(rid, now() - interval '3 hours', now() - interval '1 hour', null, 'staff@example.com');
+    r := r || jsonb_build_object('t','56 an empty, past or misaddressed block is refused','pass',
+      res->>'reason' = 'invalid' and res2->>'reason' = 'not-found' and jb->>'reason' = 'invalid');
+
+    res := sched_desk_unblock(bid, 'staff@example.com');
+    res2 := sched_desk_unblock(bid, 'staff@example.com');
+    select count(*) into n from sched_audit where action in ('blocked', 'unblocked') and detail->>'id' = bid::text;
+    hb := sched_place_hold('initial-call', u + interval '1 day 1 hour', 'd4');
+    r := r || jsonb_build_object('t','57 removing a block gives the time back, once, and both steps are recorded','pass',
+      (res->>'ok')::boolean and res2->>'reason' = 'not-found' and n = 2 and (hb->>'ok')::boolean and hb->>'resource_id' = rid);
+
+    d := (u at time zone 'America/New_York')::date;
+    res := sched_desk_closure(d, '  Office closed  ', 'staff@example.com');
+    select status into st from sched_appointments where public_ref = refd;
+    jb := sched_desk_overview(30);
+    select e into res2 from jsonb_array_elements(jb->'closures') e where e->>'date' = to_char(d, 'YYYY-MM-DD');
+    r := r || jsonb_build_object('t','58 closing a date lists it, names the calls already booked on it and cancels none','pass',
+      (res->>'ok')::boolean and res->'booked' ? refd and st = 'confirmed' and res2->>'reason' = 'Office closed');
+
+    res := sched_desk_closure(d, null, 'staff@example.com', true);
+    res2 := sched_desk_closure(d, null, 'staff@example.com', true);
+    jb := sched_desk_closure((now() at time zone 'America/New_York')::date - 1, 'Yesterday', 'staff@example.com');
+    ok := not has_function_privilege('anon', 'public.sched_desk_block(text,timestamptz,timestamptz,text,text)', 'execute')
+      and not has_function_privilege('authenticated', 'public.sched_desk_unblock(uuid,text)', 'execute')
+      and not has_function_privilege('anon', 'public.sched_desk_closure(date,text,text,boolean)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_block(text,timestamptz,timestamptz,text,text)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_unblock(uuid,text)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_closure(date,text,text,boolean)', 'execute');
+    r := r || jsonb_build_object('t','59 a closed date can be reopened once, a past date cannot be closed, and only the service role can do either','pass',
+      (res->>'ok')::boolean and res2->>'reason' = 'not-found' and jb->>'reason' = 'invalid' and ok);
+  end if;
+
   raise exception 'LEDGER_REPORT %', r::text;
-end $$;
+end $;

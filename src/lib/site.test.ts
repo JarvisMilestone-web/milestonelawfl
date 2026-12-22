@@ -5,7 +5,7 @@ import { AGENDA_LIMIT, withItem, withoutItem } from "./agenda";
 import { aloneRate, fee, FEES, figure, packageRate, price, priceNote } from "./fees";
 import { HOME_LAYERS, PLANNER_TOPICS } from "./planner";
 import { QUESTIONS } from "./questions";
-import { PUBLIC_ROUTES } from "./routes";
+import { PRIVATE_ROUTES, PUBLIC_ROUTES } from "./routes";
 import { buildScope } from "./scope";
 import { search, SEARCH_DEFAULTS, SEARCH_INDEX } from "./search-index";
 import { LANGUAGES, LANGUAGES_SENTENCE, NAV } from "./site";
@@ -165,7 +165,8 @@ describe("pages and old addresses", () => {
     .sort();
 
   it("lists every page once, so the sitemap and llms.txt cannot miss one", () => {
-    expect(PUBLIC_ROUTES.map((r) => r.path).sort()).toEqual(folders);
+    // Every page is either public or deliberately private; none is in both lists or in neither.
+    expect([...PUBLIC_ROUTES.map((r) => r.path), ...PRIVATE_ROUTES].sort()).toEqual(folders);
     expect(PUBLIC_ROUTES.every((r) => r.title && r.about && r.priority > 0 && r.priority <= 1)).toBe(true);
   });
 

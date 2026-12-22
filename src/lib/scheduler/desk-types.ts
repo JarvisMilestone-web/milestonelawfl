@@ -1,0 +1,87 @@
+import type { JobKind } from "./ledger";
+import type { Language, Topic } from "./types";
+
+/**
+ * What the staff desk reads and does. These shapes are the same whether the
+ * ledger behind them is the database or the in-memory one.
+ *
+ * Unlike everything a visitor can reach, the desk shows contact details. It is
+ * only ever served to a signed-in member of staff.
+ */
+
+export type CallbackStatus = "open" | "assigned" | "done";
+
+export interface DeskAppointment {
+  ref: string;
+  status: "confirmed" | "cancelled";
+  version: number;
+  start: number;
+  topic: Topic;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  language: Language;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DeskCallback {
+  ref: string;
+  firstName: string;
+  phone: string;
+  language: Language;
+  topic: Topic;
+  status: CallbackStatus;
+  /** The member of staff who took it. */
+  owner: string | null;
+  createdAt: number;
+}
+
+/** A visitor's email that could not be delivered after every retry. */
+export interface DeskFailedNotice {
+  ref: string;
+  kind: JobKind;
+  firstName: string;
+  phone: string;
+  start: number;
+}
+
+export interface DeskResource {
+  id: string;
+  name: string;
+  active: boolean;
+  syncState: "ok" | "stale";
+}
+
+export interface DeskBlock {
+  id: string;
+  resourceId: string;
+  start: number;
+  end: number;
+  note: string | null;
+}
+
+export interface DeskClosure {
+  /** Office date, "YYYY-MM-DD". */
+  date: string;
+  reason: string | null;
+}
+
+export interface DeskOverview {
+  now: number;
+  appointments: DeskAppointment[];
+  callbacks: DeskCallback[];
+  failedNotices: DeskFailedNotice[];
+  /** Notices to the office itself that could not be delivered. */
+  officeFailed: number;
+  resources: DeskResource[];
+  blocks: DeskBlock[];
+  closures: DeskClosure[];
+}
+
+export type DeskCallbackResult = { ok: true; status: CallbackStatus; owner: string | null } | { ok: false; reason: "not-found" | "invalid" };
+
+export type DeskBlockResult = { ok: true; id: string } | { ok: false; reason: "invalid" | "not-found" | "has-booking" | "held"; refs?: string[] };
+
+export type DeskClosureResult = { ok: true; booked: string[] } | { ok: false; reason: "invalid" | "not-found" };

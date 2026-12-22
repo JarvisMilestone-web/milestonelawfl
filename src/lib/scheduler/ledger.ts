@@ -1,5 +1,7 @@
 import { candidateStarts, computeSlots, occupied } from "./availability";
 import { HOLD_TTL_MS } from "./config";
+import type { CallbackStatus, DeskBlockResult, DeskCallbackResult, DeskClosure, DeskClosureResult, DeskOverview } from "./desk-types";
+import { dateKey } from "./time";
 import { overlaps } from "./types";
 import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic } from "./types";
 
@@ -52,6 +54,8 @@ export interface Appointment {
   version: number;
   contactId: string;
   createdAt: number;
+  /** When it was last moved or cancelled. */
+  updatedAt?: number;
 }
 
 export type JobKind = "confirmation" | "reminder-day-before" | "reminder-same-day" | "cancellation";
@@ -187,6 +191,17 @@ export interface Ledger {
   finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus>;
   /** Count one request against a bucket. True while the bucket is within its limit for the window. */
   rateHit(input: { bucket: string; limit: number; windowSec: number; now: number }): Promise<boolean>;
+
+  // ---- the staff desk: served only to a signed-in member of staff ----------
+  /** The calls ahead, the callback queue and anything that went wrong. */
+  deskOverview(input: { now: number; days?: number }): Promise<DeskOverview>;
+  /** Take a callback, mark it done, or put it back in the queue. */
+  deskCallback(input: { ref: string; action: "take" | "done" | "reopen"; actor: string; now: number }): Promise<DeskCallbackResult>;
+  /** Take time off the calendar. Never displaces a booking or a live hold. */
+  deskBlock(input: { resourceId: string; start: number; end: number; note?: string; actor: string; now: number }): Promise<DeskBlockResult>;
+  deskUnblock(input: { id: string; actor: string; now: number }): Promise<{ ok: boolean }>;
+  /** Close an office date to online booking, or open it again. Calls already booked that day stay booked. */
+  deskClosure(input: { date: string; reason?: string; remove?: boolean; actor: string; now: number }): Promise<DeskClosureResult>;
 }
 
 interface Allocation {
@@ -221,7 +236,7 @@ export class MemoryLedger implements Ledger {
 
   readonly jobs: Job[] = [];
   readonly audit: AuditEntry[] = [];
-  readonly callbacks: Array<{ ref: string; firstName: string; phone: string; language: Language; topic: Topic; createdAt: number; status: "open" }> = [];
+  readonly callbacks: Array<{ ref: string; firstName: string; phone: string; language: Language; topic: Topic; createdAt: number; status: CallbackStatus; owner: string | null }> = [];
 
   /** One entry for every booking, move, cancellation and callback request, for the office. */
   readonly officeNotices: Array<OfficeNotice & { status: "pending" | "sent" | "failed"; lockedUntil: number | null; lastError?: string }> = [];
@@ -240,7 +255,7 @@ export class MemoryLedger implements Ledger {
     const service = this.service(serviceId);
     if (!service) return [];
     this.purgeExpired(now);
-    return computeSlots({ service, office: this.office, nowMs: now, busy: this.busyMap(), paused: this.paused });
+    return computeSlots({ service, office: this.rules(), nowMs: now, busy: this.busyMap(), paused: this.paused });
   }
 
   getAppointment(ref: string): Appointment | undefined {
@@ -258,7 +273,7 @@ export class MemoryLedger implements Ledger {
     const { serviceId, start, sessionKey, now } = input;
     const service = this.service(serviceId);
     this.purgeExpired(now);
-    if (!service || !candidateStarts(service, this.office, now).includes(start)) {
+    if (!service || !candidateStarts(service, this.rules(), now).includes(start)) {
       return { ok: false, reason: "invalid-slot", alternatives: [] };
     }
     // One hold per session: asking for another time gives the first one back.
@@ -352,6 +367,7 @@ export class MemoryLedger implements Ledger {
     appointment.resourceId = hold.resourceId;
     appointment.occupiedEnd = occupied(hold.start, service).end;
     appointment.version += 1;
+    appointment.updatedAt = now;
     for (const job of this.pendingJobs(ref)) job.status = "cancelled";
     this.enqueue(ref, hold.start, this.contacts.get(appointment.contactId)!, now, appointment.version);
     this.audit.push({ at: now, actor: "visitor", action: "moved", ref, prior, detail: { start: hold.start, resourceId: hold.resourceId } });
@@ -371,6 +387,7 @@ export class MemoryLedger implements Ledger {
     const prior = { start: appointment.start, version: appointment.version };
     appointment.status = "cancelled";
     appointment.version += 1;
+    appointment.updatedAt = now;
     this.allocations = this.allocations.filter((a) => !(a.kind === "appointment" && a.ownerId === ref));
     for (const job of this.pendingJobs(ref)) job.status = "cancelled";
     this.jobs.push({
@@ -405,6 +422,7 @@ export class MemoryLedger implements Ledger {
       topic: input.topic,
       createdAt: input.now,
       status: "open",
+      owner: null,
     });
     this.audit.push({ at: input.now, actor: "visitor", action: "callback-requested", ref });
     this.tellOffice("callback", ref, input, input.now);
@@ -605,6 +623,145 @@ export class MemoryLedger implements Ledger {
     if (state === "stale") this.paused.add(resourceId);
     else this.paused.delete(resourceId);
     this.audit.push({ at: now, actor: "system", action: `sync-${state}`, detail: { resourceId } });
+  }
+
+  // ---- the staff desk -------------------------------------------------------
+
+  /** Dates the desk has closed, on top of the ones the office started with. */
+  private readonly extraClosures: DeskClosure[] = [];
+  /** Dates the desk has opened again. */
+  private readonly reopened = new Set<string>();
+  private readonly blockNotes = new Map<string, string>();
+
+  /** The office rules as they stand now, with the desk's closures applied. */
+  private rules(): OfficeRules {
+    const closures = new Set([...this.office.closures, ...this.extraClosures.map((c) => c.date)]);
+    for (const date of Array.from(this.reopened)) closures.delete(date);
+    return { ...this.office, closures: Array.from(closures).sort() };
+  }
+
+  async deskOverview(input: { now: number; days?: number }): Promise<DeskOverview> {
+    const { now } = input;
+    const days = Math.max(1, Math.min(input.days ?? 14, 60));
+    const DAY = 24 * HOUR;
+    const today = dateKey(now, this.office.timeZone);
+    const appointments = Array.from(this.appointments.values())
+      .filter((a) =>
+        a.status === "confirmed"
+          ? dateKey(a.start, this.office.timeZone) >= today && a.start < now + days * DAY
+          : (a.updatedAt ?? a.createdAt) >= now - 2 * DAY,
+      )
+      .sort((a, b) => a.start - b.start)
+      .map((a) => {
+        const c = this.contacts.get(a.contactId)!;
+        return {
+          ref: a.ref,
+          status: a.status,
+          version: a.version,
+          start: a.start,
+          topic: c.topic,
+          firstName: c.firstName,
+          lastName: c.lastName,
+          phone: c.phone,
+          email: c.email,
+          language: c.language,
+          createdAt: a.createdAt,
+          updatedAt: a.updatedAt ?? a.createdAt,
+        };
+      });
+    const reasons = new Map(this.extraClosures.map((c) => [c.date, c.reason]));
+    return {
+      now,
+      appointments,
+      callbacks: this.callbacks.filter((k) => k.status !== "done" || k.createdAt >= now - 2 * DAY).map((k) => ({ ...k })),
+      failedNotices: this.jobs
+        .filter((j) => j.status === "failed")
+        .map((j) => {
+          const a = this.appointments.get(j.ref)!;
+          const c = this.contacts.get(a.contactId)!;
+          return { ref: j.ref, kind: j.kind, firstName: c.firstName, phone: c.phone, start: a.start };
+        }),
+      officeFailed: this.officeNotices.filter((n) => n.status === "failed").length,
+      resources: Array.from(new Set(this.services.flatMap((s) => s.resourceIds)))
+        .sort()
+        .map((id) => ({ id, name: id, active: true, syncState: this.paused.has(id) ? ("stale" as const) : ("ok" as const) })),
+      blocks: this.allocations
+        .filter((a) => a.kind === "block" && a.interval.end > now)
+        .sort((a, b) => a.interval.start - b.interval.start)
+        .map((a) => ({ id: a.ownerId, resourceId: a.resourceId, start: a.interval.start, end: a.interval.end, note: this.blockNotes.get(a.ownerId) ?? null })),
+      closures: this.rules()
+        .closures.filter((date) => date >= today)
+        .map((date) => ({ date, reason: reasons.get(date) ?? null })),
+    };
+  }
+
+  async deskCallback(input: { ref: string; action: "take" | "done" | "reopen"; actor: string; now: number }): Promise<DeskCallbackResult> {
+    if (!input.actor.trim() || !["take", "done", "reopen"].includes(input.action)) return { ok: false, reason: "invalid" };
+    const found = this.callbacks.find((k) => k.ref === input.ref);
+    if (!found) return { ok: false, reason: "not-found" };
+    const prior = { status: found.status, owner: found.owner };
+    if (input.action === "take") {
+      found.status = "assigned";
+      found.owner = input.actor;
+    } else if (input.action === "done") {
+      found.status = "done";
+      found.owner ??= input.actor;
+    } else {
+      found.status = "open";
+      found.owner = null;
+    }
+    this.audit.push({ at: input.now, actor: input.actor, action: `callback-${input.action}`, ref: input.ref, prior });
+    return { ok: true, status: found.status, owner: found.owner };
+  }
+
+  async deskBlock(input: { resourceId: string; start: number; end: number; note?: string; actor: string; now: number }): Promise<DeskBlockResult> {
+    const { resourceId, start, end, now } = input;
+    const DAY = 24 * HOUR;
+    if (!input.actor.trim() || !Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 31 * DAY || end <= now) {
+      return { ok: false, reason: "invalid" };
+    }
+    if (!this.services.some((s) => s.resourceIds.includes(resourceId))) return { ok: false, reason: "not-found" };
+    const result = this.block({ resourceId, start, end, actor: input.actor, reason: input.note ?? "", now });
+    if (!result.ok) return result.reason === "has-booking" ? { ok: false, reason: "has-booking", refs: result.refs } : { ok: false, reason: "held" };
+    const note = input.note?.trim().slice(0, 200);
+    if (note) this.blockNotes.set(result.blockId, note);
+    return { ok: true, id: result.blockId };
+  }
+
+  async deskUnblock(input: { id: string; actor: string; now: number }): Promise<{ ok: boolean }> {
+    if (!input.actor.trim() || !this.allocations.some((a) => a.kind === "block" && a.ownerId === input.id)) return { ok: false };
+    this.unblock(input.id, input.actor, input.now);
+    this.blockNotes.delete(input.id);
+    return { ok: true };
+  }
+
+  async deskClosure(input: { date: string; reason?: string; remove?: boolean; actor: string; now: number }): Promise<DeskClosureResult> {
+    const { date, now } = input;
+    const today = dateKey(now, this.office.timeZone);
+    if (!input.actor.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || date < today) {
+      return { ok: false, reason: "invalid" };
+    }
+    const closed = this.rules().closures.includes(date);
+    if (input.remove) {
+      if (!closed) return { ok: false, reason: "not-found" };
+      const at = this.extraClosures.findIndex((c) => c.date === date);
+      if (at >= 0) this.extraClosures.splice(at, 1);
+      if (this.office.closures.includes(date)) this.reopened.add(date);
+      this.audit.push({ at: now, actor: input.actor, action: "closure-removed", detail: { date } });
+      return { ok: true, booked: [] };
+    }
+    const booked = Array.from(this.appointments.values())
+      .filter((a) => a.status === "confirmed" && dateKey(a.start, this.office.timeZone) === date)
+      .sort((a, b) => a.start - b.start)
+      .map((a) => a.ref);
+    const reason = input.reason?.trim().slice(0, 120) || null;
+    const existing = this.extraClosures.find((c) => c.date === date);
+    if (existing) existing.reason = reason;
+    else this.extraClosures.push({ date, reason });
+    this.reopened.delete(date);
+    this.audit.push({ at: now, actor: input.actor, action: "closure-added", detail: { date, booked } });
+    // Calls already booked that day stay booked. They are listed so the office can phone them.
+    return { ok: true, booked };
   }
 
   // ---- internals ----------------------------------------------------------

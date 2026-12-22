@@ -3,6 +3,12 @@
  * app folder all read this list, so a new page cannot be forgotten in one of
  * them.
  */
+/**
+ * Pages that exist but are not for the public: left out of the sitemap and
+ * llms.txt, closed to search engines, and linked from nowhere on the site.
+ */
+export const PRIVATE_ROUTES: readonly string[] = ["/desk/"];
+
 export interface PublicRoute {
   path: string;
   title: string;

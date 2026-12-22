@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PRIVATE_ROUTES } from "@/lib/routes";
 import { INDEXABLE, SITE_URL } from "@/lib/site";
 
 /**
@@ -8,7 +9,7 @@ import { INDEXABLE, SITE_URL } from "@/lib/site";
 export default function robots(): MetadataRoute.Robots {
   if (!INDEXABLE) return { rules: [{ userAgent: "*", disallow: "/" }] };
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", ...PRIVATE_ROUTES] }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

@@ -15,6 +15,7 @@ import type {
   OfficeNoticeKind,
   OutboundNotice,
 } from "./ledger";
+import type { CallbackStatus, DeskBlockResult, DeskCallbackResult, DeskClosureResult, DeskOverview } from "./desk-types";
 import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic, Weekday } from "./types";
 
 /**
@@ -262,6 +263,108 @@ export class SupabaseLedger implements Ledger {
       attempt: row.attempt,
       queuedAt: Date.parse(row.queued_at),
     }));
+  }
+
+  // ---- the staff desk --------------------------------------------------------
+
+  async deskOverview(input: { now: number; days?: number }): Promise<DeskOverview> {
+    const row = await this.rpc<{
+      now: string;
+      appointments: Array<{
+        ref: string;
+        status: "confirmed" | "cancelled";
+        version: number;
+        starts_at: string;
+        topic: Topic;
+        first_name: string;
+        last_name: string;
+        phone: string;
+        email: string;
+        language: Language;
+        created_at: string;
+        updated_at: string;
+      }>;
+      callbacks: Array<{ ref: string; first_name: string; phone: string; language: Language; topic: Topic; status: CallbackStatus; owner: string | null; created_at: string }>;
+      failed_notices: Array<{ ref: string; kind: JobKind; first_name: string; phone: string; starts_at: string }>;
+      office_failed: number;
+      resources: Array<{ id: string; name: string; active: boolean; sync_state: "ok" | "stale" }>;
+      blocks: Array<{ id: string; resource_id: string; from: string; to: string; note: string | null }>;
+      closures: Array<{ date: string; reason: string | null }>;
+    }>("sched_desk_overview", { p_days: input.days ?? 14 });
+    return {
+      now: Date.parse(row.now),
+      appointments: row.appointments.map((a) => ({
+        ref: a.ref,
+        status: a.status,
+        version: a.version,
+        start: Date.parse(a.starts_at),
+        topic: a.topic,
+        firstName: a.first_name,
+        lastName: a.last_name,
+        phone: a.phone,
+        email: a.email,
+        language: a.language,
+        createdAt: Date.parse(a.created_at),
+        updatedAt: Date.parse(a.updated_at),
+      })),
+      callbacks: row.callbacks.map((k) => ({
+        ref: k.ref,
+        firstName: k.first_name,
+        phone: k.phone,
+        language: k.language,
+        topic: k.topic,
+        status: k.status,
+        owner: k.owner,
+        createdAt: Date.parse(k.created_at),
+      })),
+      failedNotices: row.failed_notices.map((f) => ({ ref: f.ref, kind: f.kind, firstName: f.first_name, phone: f.phone, start: Date.parse(f.starts_at) })),
+      officeFailed: Number(row.office_failed) || 0,
+      resources: row.resources.map((r) => ({ id: r.id, name: r.name, active: r.active, syncState: r.sync_state })),
+      blocks: row.blocks.map((b) => ({ id: b.id, resourceId: b.resource_id, start: Date.parse(b.from), end: Date.parse(b.to), note: b.note })),
+      closures: row.closures,
+    };
+  }
+
+  async deskCallback(input: { ref: string; action: "take" | "done" | "reopen"; actor: string; now: number }): Promise<DeskCallbackResult> {
+    const row = await this.rpc<{ ok: boolean; status?: CallbackStatus; owner?: string | null; reason?: string }>("sched_desk_callback", {
+      p_ref: input.ref,
+      p_action: input.action,
+      p_actor: input.actor,
+    });
+    if (row.ok && row.status) return { ok: true, status: row.status, owner: row.owner ?? null };
+    return { ok: false, reason: row.reason === "not-found" ? "not-found" : "invalid" };
+  }
+
+  async deskBlock(input: { resourceId: string; start: number; end: number; note?: string; actor: string; now: number }): Promise<DeskBlockResult> {
+    const row = await this.rpc<{ ok: boolean; id?: string; reason?: "invalid" | "not-found" | "has-booking" | "held" | "no-actor"; refs?: string[] }>(
+      "sched_desk_block",
+      {
+        p_resource: input.resourceId,
+        p_from: new Date(input.start).toISOString(),
+        p_to: new Date(input.end).toISOString(),
+        p_note: input.note ?? null,
+        p_actor: input.actor,
+      },
+    );
+    if (row.ok && row.id) return { ok: true, id: row.id };
+    const reason = row.reason === "not-found" || row.reason === "has-booking" || row.reason === "held" ? row.reason : "invalid";
+    return { ok: false, reason, refs: row.refs };
+  }
+
+  async deskUnblock(input: { id: string; actor: string; now: number }): Promise<{ ok: boolean }> {
+    const row = await this.rpc<{ ok: boolean }>("sched_desk_unblock", { p_id: input.id, p_actor: input.actor });
+    return { ok: row.ok === true };
+  }
+
+  async deskClosure(input: { date: string; reason?: string; remove?: boolean; actor: string; now: number }): Promise<DeskClosureResult> {
+    const row = await this.rpc<{ ok: boolean; booked?: string[]; reason?: string }>("sched_desk_closure", {
+      p_date: input.date,
+      p_reason: input.reason ?? null,
+      p_actor: input.actor,
+      p_remove: input.remove === true,
+    });
+    if (row.ok) return { ok: true, booked: row.booked ?? [] };
+    return { ok: false, reason: row.reason === "not-found" ? "not-found" : "invalid" };
   }
 
   // The database clock decides the window; `now` is not sent.

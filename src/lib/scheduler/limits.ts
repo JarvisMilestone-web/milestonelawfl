@@ -69,6 +69,17 @@ export function rulesFor(action: string, caller: string, secret: string, body: R
       ];
     case "manage":
       return [{ bucket: `manage:${c}`, limit: 30, windowSec: 10 * MINUTE }];
+    case "desk-signin": {
+      // The staff sign-in link: few per caller, and few per address whoever asks.
+      const rules: LimitRule[] = [{ bucket: `desk-signin:${c}`, limit: 5, windowSec: 10 * MINUTE }];
+      if (typeof body.email === "string" && body.email.trim()) {
+        const to = `to:${tag(secret, body.email.trim().toLowerCase())}`;
+        rules.push({ bucket: `desk-signin:${to}`, limit: 5, windowSec: 10 * MINUTE }, { bucket: `desk-signin-day:${to}`, limit: 20, windowSec: DAY });
+      }
+      return rules;
+    }
+    case "desk-session":
+      return [{ bucket: `desk-session:${c}`, limit: 20, windowSec: 10 * MINUTE }];
     default:
       return [];
   }
