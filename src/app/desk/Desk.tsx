@@ -282,6 +282,9 @@ export default function Desk() {
             <ShieldCheck size={16} aria-hidden className="text-teal-300" />
             {data.staff}
           </span>
+          <a href="/desk/model/" className={`${smallButton} no-underline`}>
+            Marketing model
+          </a>
           <button type="button" className={smallButton} onClick={() => void load()} disabled={busy}>
             <RefreshCw size={14} aria-hidden className="mr-1.5 inline" />
             Refresh

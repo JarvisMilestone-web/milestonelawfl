@@ -5,10 +5,11 @@
  */
 /**
  * Pages that exist but are not for search engines: left out of the sitemap
- * and llms.txt and closed to crawlers. The staff desk is linked from nowhere;
+ * and llms.txt and closed to crawlers. The staff desk is linked from nowhere,
+ * and its planning page (the marketing model) only from the desk itself;
  * the portal's sample matter is reached only from the portal preview page.
  */
-export const PRIVATE_ROUTES: readonly string[] = ["/desk/", "/portal/sample/"];
+export const PRIVATE_ROUTES: readonly string[] = ["/desk/", "/desk/model/", "/portal/sample/"];
 
 export interface PublicRoute {
   path: string;
