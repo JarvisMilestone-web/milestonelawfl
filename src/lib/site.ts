@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/wills/", title: "Wills", sub: "Guardians, gifts and a signing appointment" },
       { href: "/trusts/", title: "Trusts", sub: "Terms, ownership and funding" },
+      { href: "/tools/meeting-planner/", title: "A will, a trust or both?", sub: "Build the questions for your call" },
       { href: "/milestone-complete/", title: "The Milestone Complete", sub: "A closing and a plan, engaged separately" },
       { href: "/faq/", title: "Common questions", sub: "Plain answers before you call" },
     ],
@@ -73,6 +74,7 @@ export const NAV: NavGroup[] = [
     label: "Real estate",
     items: [
       { href: "/real-estate-law/", title: "Real estate law", sub: "Contracts, closings and deeds" },
+      { href: "/tools/home-layers/", title: "The home in four layers", sub: "Does your home fit your plan?" },
       { href: "/title-company/", title: "Milestone Title", sub: "Title and settlement, a separate company" },
       {
         href: `${SITE.titleSite}/closing-cost-calculator`,
@@ -83,4 +85,13 @@ export const NAV: NavGroup[] = [
     ],
   },
   { label: "Fees", href: "/pricing/" },
+  {
+    label: "Tools",
+    items: [
+      { href: "/tools/meeting-planner/", title: "Meeting planner", sub: "A will, a trust or both? Build your agenda" },
+      { href: "/tools/home-layers/", title: "The home in four layers", sub: "Deed, trust, recording and aftercare" },
+      { href: "/pricing/#builder", title: "Scope builder", sub: "Add up published fees for your own list" },
+      { href: "/tools/", title: "All tools", sub: "Everything runs in your browser" },
+    ],
+  },
 ];

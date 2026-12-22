@@ -796,7 +796,7 @@ export default function BookingFlow() {
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <button type="button" className="btn-navy" onClick={() => { setEditing(true); setStart(null); go("time"); }}>Reschedule</button>
                     <button type="button" className="btn-ghost !border-danger-600/40 !text-danger-600" onClick={() => { opKey.current = newKey(); go("cancel"); }}>Cancel appointment</button>
-                    <a href="/faq/" className={`${linkButton} ml-2`}>Prepare questions</a>
+                    <a href="/tools/meeting-planner/" className={`${linkButton} ml-2`}>Prepare questions</a>
                   </div>
                 </>
               )}

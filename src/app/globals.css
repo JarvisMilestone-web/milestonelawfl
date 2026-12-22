@@ -394,8 +394,18 @@
   }
 }
 
+.print-only {
+  display: none;
+}
+
 /* Printing: the agenda and the fee scope are made to be carried to a call. */
 @media print {
+  .print-only {
+    display: block !important;
+  }
+  .page-warm {
+    background: #fff !important;
+  }
   header,
   footer,
   nav,

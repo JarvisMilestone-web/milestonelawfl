@@ -60,7 +60,12 @@ const questions: SearchEntry[] = QUESTIONS.map((x) => ({
 }));
 
 /** Tools register themselves here as they are built. */
-const tools: SearchEntry[] = [];
+const tools: SearchEntry[] = [
+  { id: "tool-planner", group: "Tools", title: "Meeting planner", sub: "A will, a trust or both? Build the agenda you bring", href: "/tools/meeting-planner/", keywords: "agenda questions prepare checklist plan finder print" },
+  { id: "tool-layers", group: "Tools", title: "The home in four layers", sub: "Deed, trust, recording and aftercare on a sample home", href: "/tools/home-layers/", keywords: "property guide house deed trust recording homestead" },
+  { id: "tool-builder", group: "Tools", title: "Scope builder", sub: "Add up the published fees for your own list", href: "/pricing/#builder", keywords: "fee calculator estimate total cost builder" },
+  { id: "tools", group: "Tools", title: "All tools", sub: "Everything runs in your browser", href: "/tools/", keywords: "calculators planners" },
+];
 
 export const SEARCH_INDEX: readonly SearchEntry[] = [...pages, ...tools, ...fees, ...questions, ...reach];
 

@@ -8,6 +8,8 @@ import {
   HeartPulse,
   House,
   Landmark,
+  Layers,
+  ListChecks,
   Network,
   Phone,
   ScrollText,
@@ -102,7 +104,7 @@ export default function HomePage() {
               {[
                 { href: "/wills/", label: "Make a will or trust", Icon: BookOpen },
                 { href: "/real-estate-law/", label: "Buy, sell or transfer", Icon: House },
-                { href: "/faq/", label: "Prepare my questions", Icon: FileSearch },
+                { href: "/tools/meeting-planner/", label: "Prepare my questions", Icon: ListChecks },
               ].map(({ href, label, Icon }) => (
                 <li key={href}>
                   <Link href={href} className="group flex items-center gap-3 text-white no-underline">
@@ -163,6 +165,71 @@ export default function HomePage() {
               now. An online appointment cannot protect a deadline.
             </span>
           </p>
+        </div>
+      </section>
+
+      {/* ── The homeowner's question, and the tools that answer to it ───── */}
+      <section className="section-navy relative overflow-hidden py-16 sm:py-20 lg:py-24" aria-labelledby="homeowner">
+        <div className="survey-grid absolute inset-0" aria-hidden />
+        <div className="container-site relative">
+          <Eyebrow parts={["For homeowners", "Three free tools"]} />
+          <h2 id="homeowner" className="display mt-5 max-w-4xl">
+            Your home is changing hands. <em>Is your plan ready?</em>
+          </h2>
+          <p className="lede mt-5 max-w-3xl">
+            See what to ask, what it may cost and what happens next. Each tool runs in your browser and sends nothing to
+            the firm.
+          </p>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            {[
+              {
+                href: "/tools/meeting-planner/",
+                Icon: ListChecks,
+                step: "01",
+                title: "Build my meeting agenda",
+                body: "A will, a trust or both? Keep the questions that fit and print one page for the call.",
+                cta: "Open the planner",
+              },
+              {
+                href: "/tools/home-layers/",
+                Icon: Layers,
+                step: "02",
+                title: "See the home in four layers",
+                body: "Deed, trust, recording and aftercare on a sample home. Each layer changes the question.",
+                cta: "Open the property guide",
+              },
+              {
+                href: "/pricing/#builder",
+                Icon: BookOpen,
+                step: "03",
+                title: "Add up the fees",
+                body: "Tick the documents you are thinking about and see the published fees, alone and as a package.",
+                cta: "Open the scope builder",
+              },
+            ].map(({ href, Icon, step, title, body, cta }) => (
+              <Link
+                key={href}
+                href={href}
+                className="group flex flex-col rounded-4xl border border-white/15 bg-white/[0.04] p-7 no-underline transition-colors hover:border-gold-300/60 hover:bg-white/[0.07] sm:p-8"
+              >
+                <span className="flex items-center justify-between">
+                  <span className="tile tile-dark !h-14 !w-14">
+                    <Icon size={26} strokeWidth={1.5} aria-hidden />
+                  </span>
+                  <span aria-hidden className="font-serif text-[2.2rem] leading-none text-white/25">
+                    {step}
+                  </span>
+                </span>
+                <span className="mt-6 block font-serif text-[1.9rem] leading-tight text-white">{title}</span>
+                <span className="mt-3 block flex-1 leading-relaxed text-white/75">{body}</span>
+                <span className="mt-6 inline-flex items-center gap-2 font-semibold text-gold-300">
+                  {cta}
+                  <ArrowRight size={17} aria-hidden className="transition-transform group-hover:translate-x-1" />
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 

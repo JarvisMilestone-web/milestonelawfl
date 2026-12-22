@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { AddToAgenda, AgendaLink } from "@/components/AgendaButton";
 import CTABanner from "@/components/CTABanner";
 import OpenOnHash from "@/components/OpenOnHash";
 import { JsonLd, PageHero } from "@/components/ui";
@@ -23,8 +24,12 @@ export default function FAQPage() {
               Plain answers, <em>before you call.</em>
             </>
           }
-          lede="General information about how the firm works and what the documents do. For your own situation, bring the question to the first call."
-        />
+          lede="General information about how the firm works and what the documents do. For your own situation, add the question to your agenda and bring it to the first call."
+        >
+          <p className="mt-6">
+            <AgendaLink className="text-[1.05rem]" />
+          </p>
+        </PageHero>
 
         <div className="container-site grid gap-10 pb-16 lg:grid-cols-[16rem_1fr] lg:gap-14 lg:pb-24">
           <nav aria-label="Topics" className="hidden self-start lg:sticky lg:top-32 lg:block">
@@ -53,10 +58,13 @@ export default function FAQPage() {
                       <summary>{x.q}</summary>
                       <div className="px-6 pb-6">
                         <p className="leading-relaxed text-ink-700">{x.a}</p>
-                        <Link href={x.source.href} className="mt-4 inline-flex items-center gap-2 rounded-full bg-teal-100 px-4 py-2 text-sm font-semibold text-teal-700 no-underline hover:bg-teal-100/70">
-                          More on this: {x.source.label}
-                          <ArrowRight size={15} aria-hidden />
-                        </Link>
+                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                          <AddToAgenda id={`q-${x.id}`} q={x.q} from="Common questions" />
+                          <Link href={x.source.href} className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-4 py-2 text-sm font-semibold text-teal-700 no-underline hover:bg-teal-100/70">
+                            More on this: {x.source.label}
+                            <ArrowRight size={15} aria-hidden />
+                          </Link>
+                        </div>
                       </div>
                     </details>
                   ))}

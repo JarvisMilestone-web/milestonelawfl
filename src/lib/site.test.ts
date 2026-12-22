@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENDA_LIMIT, withItem, withoutItem } from "./agenda";
 import { aloneRate, fee, FEES, figure, packageRate, price, priceNote } from "./fees";
+import { HOME_LAYERS, PLANNER_TOPICS } from "./planner";
 import { QUESTIONS } from "./questions";
 import { buildScope } from "./scope";
 import { search, SEARCH_DEFAULTS, SEARCH_INDEX } from "./search-index";
@@ -102,6 +104,30 @@ describe("scope builder", () => {
   });
 });
 
+describe("my agenda", () => {
+  const item = (n: number) => ({ id: `q${n}`, q: `Question ${n}`, from: "test" });
+
+  it("keeps a question once and removes it by id", () => {
+    const one = withItem([], item(1));
+    expect(withItem(one, item(1))).toBe(one);
+    expect(withoutItem(withItem(one, item(2)), "q1").map((i) => i.id)).toEqual(["q2"]);
+  });
+
+  it("stops at eight questions, which is plenty for a 20-minute call", () => {
+    let list = [] as ReturnType<typeof item>[];
+    for (let n = 1; n <= AGENDA_LIMIT + 3; n++) list = withItem(list, item(n));
+    expect(list).toHaveLength(AGENDA_LIMIT);
+  });
+
+  it("offers prepared questions only, each with its own id", () => {
+    const ids = [...PLANNER_TOPICS.flatMap((t) => [t.will.id, t.trust.id]), ...HOME_LAYERS.map((l) => l.id), ...QUESTIONS.map((x) => `q-${x.id}`)];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(HOME_LAYERS.map((l) => l.n)).toEqual(["01", "02", "03", "04"]);
+    // A prepared question is a question: it never tells the reader what to do.
+    for (const text of [...PLANNER_TOPICS.flatMap((t) => [t.will.ask, t.trust.ask]), ...HOME_LAYERS.map((l) => l.question)]) expect(text.endsWith("?")).toBe(true);
+  });
+});
+
 describe("site search", () => {
   it("offers the common starting points before anything is typed", () => {
     expect(search("").map((e) => e.id)).toEqual([...SEARCH_DEFAULTS]);
@@ -142,8 +168,8 @@ describe("what the site says", () => {
     const linked = new Set<string>();
     for (const [, text] of pages) for (const m of Array.from(text.matchAll(/href=\{?["`](\/[a-z0-9\-/]*)/g))) linked.add(m[1]);
     for (const group of NAV) {
-      if (group.href) linked.add(group.href);
-      for (const item of group.items ?? []) if (!item.external) linked.add(item.href);
+      if (group.href) linked.add(group.href.split("#")[0]);
+      for (const item of group.items ?? []) if (!item.external) linked.add(item.href.split("#")[0]);
     }
     for (const entry of SEARCH_INDEX) if (!entry.external) linked.add(entry.href.split("#")[0]);
     for (const q of QUESTIONS) linked.add(q.source.href.split("#")[0]);

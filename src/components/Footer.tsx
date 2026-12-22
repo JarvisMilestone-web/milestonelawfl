@@ -26,6 +26,7 @@ const columns: { title: string; links: { href: string; label: string; external?:
     links: [
       { href: "/attorneys/", label: "Attorneys" },
       { href: "/pricing/", label: "Fees" },
+      { href: "/tools/", label: "Tools" },
       { href: "/schedule/", label: "Book a free call" },
       { href: "/contact/", label: "Contact and directions" },
     ],
