@@ -28,6 +28,10 @@ declare
   ho jsonb; co jsonb; refo text;
   contact jsonb := '{"first_name":"Test","last_name":"Visitor","phone":"(954) 555-0142","email":"test@example.com","language":"en","sms_consent":false,"verified_channel":"email"}';
 begin
+  -- The real calendar has its own call line (0007). Set it aside for this run,
+  -- so the cases below see exactly the two test attorneys. The block rolls
+  -- back at the end, which puts it back.
+  delete from sched_service_resources where service_id = 'initial-call';
   insert into sched_resources (id, kind, display_name) values ('test-att-1','attorney','Test attorney 1'), ('test-att-2','attorney','Test attorney 2');
   insert into sched_service_resources (service_id, resource_id, priority) values ('initial-call','test-att-1',1), ('initial-call','test-att-2',2);
 

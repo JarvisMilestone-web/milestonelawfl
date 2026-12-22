@@ -3,9 +3,16 @@ import type { Language, OfficeRules, ServiceRule } from "./types";
 /**
  * Release-one defaults.
  *
- * PROPOSED VALUES. The 20-minute phone call is what the current booking widget
- * offers; the buffer, notice, horizon, office hours, closures and the number
- * of attorneys taking calls all need the firm's confirmation before a pilot.
+ * The 20-minute phone call is what the earlier booking widget offered. The
+ * buffer, notice, horizon, office hours and closures are the engineer's
+ * choices, made on the owner's go-ahead of 2026-12-22 ("your call as lead
+ * engineer"): Monday to Friday 9 to 5, four business hours' notice, three
+ * weeks ahead, closed Christmas Day and New Year's Day. The office can change
+ * any of them.
+ *
+ * These values drive local development and the tests. The deployed site reads
+ * its calendar from the database, where the same values live: one shared call
+ * line, set up in supabase/migrations/0007_initial_call_line.sql.
  */
 
 export const OFFICE: OfficeRules = {

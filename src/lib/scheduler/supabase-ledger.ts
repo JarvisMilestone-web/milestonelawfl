@@ -25,9 +25,13 @@ import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic
  * browser. The database clock is the authority for holds and expiry; the `now`
  * arguments are used only for the engine's notice and horizon rules.
  *
- * NOT YET EXERCISED FROM THE APP: the database functions are tested
- * (supabase/tests/ledger_contract.sql), but this adapter has only been
- * type-checked. Run the booking flow against a staging key before launch.
+ * HOW FAR THIS HAS BEEN EXERCISED: the database functions are tested on the
+ * live database (supabase/tests/ledger_contract.sql). Reading the calendar and
+ * the guard in front of a hold are checked against an answer captured from the
+ * live database (supabase-ledger.test.ts). The writes (hold, confirm, move,
+ * cancel, callback, notices) have not yet been run from the app against the
+ * database, because that needs the service key. Book, move and cancel one
+ * test call on the deployed site as soon as the key is in place.
  */
 
 interface ServiceRow {
