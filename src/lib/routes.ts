@@ -29,6 +29,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { path: "/milestone-complete/", title: "The Milestone Complete", about: "An estate plan from the law firm and a closing at Milestone Title, engaged separately.", priority: 0.7 },
   { path: "/title-company/", title: "Milestone Title, a separate company", about: "What the title company does and how it differs from the law firm.", priority: 0.6 },
   { path: "/tools/", title: "Tools", about: "Free preparation tools that run in the browser.", priority: 0.6 },
+  { path: "/tools/whats-changing/", title: "What's changing?", about: "Start from a life event: buying a home, reviewing a trust or planning for family. Questions to bring, what to have ready and the fees that usually come up.", priority: 0.7 },
   { path: "/tools/meeting-planner/", title: "Meeting planner", about: "Build the questions to bring to a first call: a will, a trust or both?", priority: 0.7 },
   { path: "/tools/home-layers/", title: "The home in four layers", about: "A sample home in four layers: deed, trust, recording and aftercare.", priority: 0.7 },
   { path: "/tools/what-to-bring/", title: "What to have ready", about: "A preparation list for a first call or a signing day: a will, a living trust, a deed, or a purchase or sale.", priority: 0.7 },

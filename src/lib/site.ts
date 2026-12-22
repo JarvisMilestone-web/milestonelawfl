@@ -94,6 +94,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Tools",
     items: [
+      { href: "/tools/whats-changing/", title: "What's changing?", sub: "Start from a new home, a trust or your family" },
       { href: "/tools/meeting-planner/", title: "Meeting planner", sub: "A will, a trust or both? Build your agenda" },
       { href: "/tools/home-layers/", title: "The home in four layers", sub: "Deed, trust, recording and aftercare" },
       { href: "/tools/what-to-bring/", title: "What to have ready", sub: "A list for the first call and for signing day" },

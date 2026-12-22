@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Calculator, CircleHelp, ClipboardCheck, Layers, ListChecks, Receipt } from "lucide-react";
+import { Calculator, CircleHelp, ClipboardCheck, Layers, ListChecks, Orbit, Receipt } from "lucide-react";
 import { AgendaLink } from "@/components/AgendaButton";
 import CTABanner from "@/components/CTABanner";
 import { PageHero, RowLink } from "@/components/ui";
@@ -35,6 +35,7 @@ export default function ToolsPage() {
               Prepare for the call
             </h2>
             <div className="mt-4">
+              <RowLink href="/tools/whats-changing/" icon={Orbit} title="What's changing?" sub="Start from a new home, a trust or your family" />
               <RowLink href="/tools/meeting-planner/" icon={ListChecks} title="Meeting planner" sub="A will, a trust or both? Build the agenda you bring" />
               <RowLink href="/tools/home-layers/" icon={Layers} title="The home in four layers" sub="Deed, trust, recording and aftercare, on a sample home" />
               <RowLink href="/tools/what-to-bring/" icon={ClipboardCheck} title="What to have ready" sub="A list for the first call and for signing day" />

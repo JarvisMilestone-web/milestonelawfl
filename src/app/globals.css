@@ -208,12 +208,13 @@
 
   /* ── Panels and cards ───────────────────────────────────────────────── */
 
+  /* min-w-0: inside a grid a panel may shrink below its longest word, so a page never runs wider than a small phone. */
   .panel {
-    @apply rounded-4xl border bg-white shadow-card;
+    @apply min-w-0 rounded-4xl border bg-white shadow-card;
     border-color: rgb(8 21 39 / 0.1);
   }
   .panel-navy {
-    @apply rounded-4xl border text-white shadow-card;
+    @apply min-w-0 rounded-4xl border text-white shadow-card;
     border-color: rgb(255 255 255 / 0.1);
     background:
       radial-gradient(720px 420px at 96% 104%, rgb(34 118 108 / 0.42), transparent 62%),
@@ -257,9 +258,11 @@
   }
   .row-title {
     @apply block text-[1.06rem] font-semibold leading-snug text-navy-900;
+    overflow-wrap: anywhere;
   }
   .row-sub {
     @apply mt-0.5 block text-[0.97rem] leading-snug text-ink-500;
+    overflow-wrap: anywhere;
   }
   .panel-navy .row-title,
   .on-dark .row-title {
@@ -300,6 +303,18 @@
 
   /* ── Notices, chips, badges ─────────────────────────────────────────── */
 
+  /* On a narrow phone a long button wraps its words; it never pushes the page wider than the screen. */
+  @media (max-width: 479px) {
+    .btn,
+    .btn-gold,
+    .btn-ghost,
+    .btn-gold-outline,
+    .btn-navy {
+      max-width: 100%;
+      white-space: normal;
+      text-align: center;
+    }
+  }
   .notice-amber {
     @apply rounded-2xl bg-amber-100 px-6 py-5 text-[1.02rem] text-amber-800;
   }

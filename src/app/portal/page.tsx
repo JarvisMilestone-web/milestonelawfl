@@ -38,12 +38,12 @@ export default function PortalWelcomePage() {
             in for you.
           </p>
 
-          <div className="mt-6 flex gap-2.5" role="img" aria-label={`Sample one-time code ${SAMPLE.code.split("").join(" ")}`}>
+          <div className="mt-6 grid max-w-[21rem] grid-cols-6 gap-2 sm:gap-2.5" role="img" aria-label={`Sample one-time code ${SAMPLE.code.split("").join(" ")}`}>
             {SAMPLE.code.split("").map((digit, i) => (
               <span
                 key={i}
                 aria-hidden
-                className="rise grid h-12 w-11 place-items-center rounded-xl bg-gold-100 font-serif text-[1.5rem] text-gold-700 sm:h-14 sm:w-12"
+                className="rise grid aspect-[5/6] place-items-center rounded-xl bg-gold-100 font-serif text-[1.3rem] text-gold-700 min-[360px]:text-[1.5rem]"
                 style={{ ["--d" as string]: `${220 + i * 90}ms` }}
               >
                 {digit}

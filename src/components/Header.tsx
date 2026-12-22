@@ -13,7 +13,8 @@ const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false })
 function Wordmark({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <Link href="/" onClick={onNavigate} className="group shrink-0 no-underline" aria-label={`${SITE.shortName}, home`}>
-      <span className="block font-serif text-[1.5rem] leading-none tracking-tight text-navy-900 sm:text-[1.72rem]">
+      {/* The name steps down on narrow phones so the bar never runs wider than the screen. */}
+      <span className="block font-serif text-[1.1rem] leading-none tracking-tight text-navy-900 min-[360px]:text-[1.34rem] min-[400px]:text-[1.5rem] sm:text-[1.72rem]">
         Muroff, Milestone &amp; Milestone
       </span>
       <span className="mt-1.5 block text-[0.62rem] font-bold uppercase tracking-[0.26em] text-gold-700">
@@ -217,7 +218,7 @@ export default function Header() {
 
       {/* Main bar */}
       <header className="sticky top-0 z-40 border-b border-navy-900/10 bg-ivory-50/95 backdrop-blur">
-        <div className="container-site flex h-[4.6rem] items-center justify-between gap-6 lg:h-[5.4rem]">
+        <div className="container-site flex h-[4.6rem] items-center justify-between gap-3 sm:gap-6 lg:h-[5.4rem]">
           <Wordmark />
 
           {/* The full menu needs about 1,100 pixels. Narrower screens get the menu button, so nothing wraps or is cut off. */}
