@@ -96,6 +96,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/tools/meeting-planner/", title: "Meeting planner", sub: "A will, a trust or both? Build your agenda" },
       { href: "/tools/home-layers/", title: "The home in four layers", sub: "Deed, trust, recording and aftercare" },
+      { href: "/tools/what-to-bring/", title: "What to have ready", sub: "A list for the first call and for signing day" },
       { href: "/pricing/#builder", title: "Scope builder", sub: "Add up published fees for your own list" },
       { href: "/tools/", title: "All tools", sub: "Everything runs in your browser" },
     ],

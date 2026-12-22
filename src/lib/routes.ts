@@ -30,6 +30,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { path: "/tools/", title: "Tools", about: "Free preparation tools that run in the browser.", priority: 0.6 },
   { path: "/tools/meeting-planner/", title: "Meeting planner", about: "Build the questions to bring to a first call: a will, a trust or both?", priority: 0.7 },
   { path: "/tools/home-layers/", title: "The home in four layers", about: "A sample home in four layers: deed, trust, recording and aftercare.", priority: 0.7 },
+  { path: "/tools/what-to-bring/", title: "What to have ready", about: "A preparation list for a first call or a signing day: a will, a living trust, a deed, or a purchase or sale.", priority: 0.7 },
   { path: "/faq/", title: "Common questions", about: "General answers about the first call, wills, trusts, deeds and closings.", priority: 0.7 },
   { path: "/realtor-plan/", title: "Realtor legal plan", about: "A legal service plan for South Florida real estate professionals.", priority: 0.5 },
   { path: "/contact/", title: "Contact and directions", about: "Phone numbers, office hours, address and a callback request.", priority: 0.6 },

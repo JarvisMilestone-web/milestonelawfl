@@ -65,6 +65,7 @@ const questions: SearchEntry[] = QUESTIONS.map((x) => ({
 const tools: SearchEntry[] = [
   { id: "tool-planner", group: "Tools", title: "Meeting planner", sub: "A will, a trust or both? Build the agenda you bring", href: "/tools/meeting-planner/", keywords: "agenda questions prepare checklist plan finder print" },
   { id: "tool-layers", group: "Tools", title: "The home in four layers", sub: "Deed, trust, recording and aftercare on a sample home", href: "/tools/home-layers/", keywords: "property guide house deed trust recording homestead" },
+  { id: "tool-ready", group: "Tools", title: "What to have ready", sub: "A preparation list for the first call and for signing day", href: "/tools/what-to-bring/", keywords: "bring checklist documents prepare id identification signing closing day wire witness what do i need" },
   { id: "tool-builder", group: "Tools", title: "Scope builder", sub: "Add up the published fees for your own list", href: "/pricing/#builder", keywords: "fee calculator estimate total cost builder" },
   { id: "tools", group: "Tools", title: "All tools", sub: "Everything runs in your browser", href: "/tools/", keywords: "calculators planners" },
 ];

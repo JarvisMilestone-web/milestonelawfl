@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Calculator, CircleHelp, Layers, ListChecks, Receipt } from "lucide-react";
+import { Calculator, CircleHelp, ClipboardCheck, Layers, ListChecks, Receipt } from "lucide-react";
 import { AgendaLink } from "@/components/AgendaButton";
 import CTABanner from "@/components/CTABanner";
 import { PageHero, RowLink } from "@/components/ui";
@@ -8,7 +8,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Tools",
   description:
-    "Free tools from Muroff, Milestone & Milestone: a meeting planner, the home in four layers, a fee scope builder and plain answers. They run in your browser and send nothing to the firm.",
+    "Free tools from Muroff, Milestone & Milestone: a meeting planner, a preparation list, the home in four layers, a fee scope builder and plain answers. They run in your browser and send nothing to the firm.",
 };
 
 export default function ToolsPage() {
@@ -37,6 +37,7 @@ export default function ToolsPage() {
             <div className="mt-4">
               <RowLink href="/tools/meeting-planner/" icon={ListChecks} title="Meeting planner" sub="A will, a trust or both? Build the agenda you bring" />
               <RowLink href="/tools/home-layers/" icon={Layers} title="The home in four layers" sub="Deed, trust, recording and aftercare, on a sample home" />
+              <RowLink href="/tools/what-to-bring/" icon={ClipboardCheck} title="What to have ready" sub="A list for the first call and for signing day" />
               <RowLink href="/faq/" icon={CircleHelp} title="Common questions" sub="Plain answers, each with the page it comes from" />
             </div>
           </section>
