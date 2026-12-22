@@ -1,0 +1,401 @@
+import { candidateStarts, computeSlots, occupied } from "./availability";
+import { HOLD_TTL_MS } from "./config";
+import { overlaps } from "./types";
+import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic } from "./types";
+
+/**
+ * The reservation ledger: the one place a time can be held, booked, moved or
+ * released. Every operation is all-or-nothing.
+ *
+ * Rules it enforces, whichever implementation sits behind it:
+ *  - one active allocation per resource per occupied interval (call + buffer);
+ *  - a hold is short, server-timed and owned by one session;
+ *  - a booking is confirmed once, under one public reference, and a repeated
+ *    request with the same key returns the same answer;
+ *  - a reschedule keeps the original time until the new one is secured;
+ *  - a cancel or move with an out-of-date version changes nothing.
+ *
+ * MemoryLedger below is the reference implementation used by the tests and by
+ * local development. The production ledger runs the same operations as
+ * Postgres functions (supabase/migrations/0001_scheduler_ledger.sql).
+ */
+
+export type HoldResult =
+  | { ok: true; holdId: string; resourceId: string; start: number; expiresAt: number }
+  | { ok: false; reason: "invalid-slot" | "unavailable" | "paused"; alternatives: number[] };
+
+export type ConfirmResult =
+  | { status: "confirmed"; ref: string; version: number; start: number; resourceId: string }
+  | { status: "expired" | "not-owner" | "unverified" | "paused" };
+
+export type ChangeResult =
+  | { status: "moved"; ref: string; version: number; start: number; resourceId: string }
+  | { status: "not-found" | "cancelled" | "stale" | "expired" | "not-owner" };
+
+export type CancelResult =
+  | { status: "cancelled"; ref: string; version: number }
+  | { status: "not-found" | "stale" };
+
+export type BlockResult =
+  | { ok: true; blockId: string }
+  | { ok: false; reason: "has-booking" | "held"; refs: string[] };
+
+export interface Appointment {
+  ref: string;
+  serviceId: string;
+  resourceId: string;
+  start: number;
+  occupiedEnd: number;
+  status: "confirmed" | "cancelled";
+  version: number;
+  contactId: string;
+  createdAt: number;
+}
+
+export type JobKind = "confirmation" | "reminder-day-before" | "reminder-same-day" | "cancellation";
+
+export interface Job {
+  id: string;
+  ref: string;
+  kind: JobKind;
+  channel: "email" | "sms";
+  runAt: number;
+  status: "pending" | "cancelled";
+}
+
+export interface AuditEntry {
+  at: number;
+  actor: string;
+  action: string;
+  ref?: string;
+  prior?: unknown;
+  detail?: unknown;
+}
+
+export interface CallbackInput {
+  firstName: string;
+  phone: string;
+  language: Language;
+  topic: Topic;
+  idempotencyKey: string;
+  now: number;
+}
+
+export class CallbackStorageError extends Error {
+  constructor() {
+    super("The callback request could not be stored. Show the office numbers; do not claim success.");
+    this.name = "CallbackStorageError";
+  }
+}
+
+export interface Ledger {
+  availability(serviceId: string, now: number): Promise<Slot[]>;
+  placeHold(input: { serviceId: string; start: number; sessionKey: string; now: number }): Promise<HoldResult>;
+  confirm(input: {
+    holdId: string;
+    sessionKey: string;
+    contact: Contact;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ConfirmResult>;
+  reschedule(input: {
+    ref: string;
+    expectedVersion: number;
+    holdId: string;
+    sessionKey: string;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ChangeResult>;
+  cancel(input: { ref: string; expectedVersion: number; idempotencyKey: string; now: number }): Promise<CancelResult>;
+  requestCallback(input: CallbackInput): Promise<{ ref: string }>;
+}
+
+interface Allocation {
+  id: string;
+  resourceId: string;
+  interval: Interval;
+  kind: "hold" | "appointment" | "block" | "external";
+  /** Hold id, appointment reference or block id. */
+  ownerId: string;
+}
+
+interface Hold {
+  id: string;
+  serviceId: string;
+  sessionKey: string;
+  start: number;
+  resourceId: string;
+  expiresAt: number;
+}
+
+const HOUR = 3_600_000;
+
+export class MemoryLedger implements Ledger {
+  private allocations: Allocation[] = [];
+  private holds = new Map<string, Hold>();
+  private appointments = new Map<string, Appointment>();
+  private contacts = new Map<string, Contact>();
+  private idempotency = new Map<string, unknown>();
+  private paused = new Set<string>();
+  private seq = 0;
+  private refSeq = 1041;
+
+  readonly jobs: Job[] = [];
+  readonly audit: AuditEntry[] = [];
+  readonly callbacks: Array<{ ref: string; firstName: string; phone: string; language: Language; topic: Topic; createdAt: number; status: "open" }> = [];
+
+  /** Test hook: simulate the callback queue being unreachable. */
+  failCallbackStorage = false;
+
+  constructor(
+    private readonly office: OfficeRules,
+    private readonly services: ServiceRule[],
+  ) {}
+
+  // ---- reads -------------------------------------------------------------
+
+  async availability(serviceId: string, now: number): Promise<Slot[]> {
+    const service = this.service(serviceId);
+    if (!service) return [];
+    this.purgeExpired(now);
+    return computeSlots({ service, office: this.office, nowMs: now, busy: this.busyMap(), paused: this.paused });
+  }
+
+  getAppointment(ref: string): Appointment | undefined {
+    const found = this.appointments.get(ref);
+    return found ? { ...found } : undefined;
+  }
+
+  pendingJobs(ref: string): Job[] {
+    return this.jobs.filter((j) => j.ref === ref && j.status === "pending");
+  }
+
+  // ---- visitor operations ------------------------------------------------
+
+  async placeHold(input: { serviceId: string; start: number; sessionKey: string; now: number }): Promise<HoldResult> {
+    const { serviceId, start, sessionKey, now } = input;
+    const service = this.service(serviceId);
+    this.purgeExpired(now);
+    if (!service || !candidateStarts(service, this.office, now).includes(start)) {
+      return { ok: false, reason: "invalid-slot", alternatives: [] };
+    }
+    // One hold per session: asking for another time gives the first one back.
+    for (const hold of Array.from(this.holds.values())) {
+      if (hold.sessionKey === sessionKey) this.dropHold(hold.id);
+    }
+    const need = occupied(start, service);
+    const eligible = service.resourceIds.filter((id) => !this.paused.has(id));
+    const resourceId = eligible.find((id) => !this.isBusy(id, need));
+    if (!resourceId) {
+      const later = (await this.availability(serviceId, now)).map((s) => s.start).filter((s) => s > start);
+      return { ok: false, reason: eligible.length === 0 ? "paused" : "unavailable", alternatives: later.slice(0, 3) };
+    }
+    const holdId = this.id("h");
+    const expiresAt = now + HOLD_TTL_MS;
+    this.holds.set(holdId, { id: holdId, serviceId, sessionKey, start, resourceId, expiresAt });
+    this.allocations.push({ id: this.id("a"), resourceId, interval: need, kind: "hold", ownerId: holdId });
+    return { ok: true, holdId, resourceId, start, expiresAt };
+  }
+
+  async confirm(input: {
+    holdId: string;
+    sessionKey: string;
+    contact: Contact;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ConfirmResult> {
+    const replay = this.idempotency.get(input.idempotencyKey) as ConfirmResult | undefined;
+    if (replay) return replay;
+    const { holdId, sessionKey, contact, now } = input;
+    this.purgeExpired(now);
+    const hold = this.holds.get(holdId);
+    if (!hold) return { status: "expired" };
+    if (hold.sessionKey !== sessionKey) return { status: "not-owner" };
+    if (!contact.verifiedChannel) return { status: "unverified" };
+    if (this.paused.has(hold.resourceId)) {
+      this.dropHold(holdId);
+      return { status: "paused" };
+    }
+    const service = this.service(hold.serviceId)!;
+    const ref = `MM-${++this.refSeq}`;
+    const contactId = this.id("c");
+    this.contacts.set(contactId, { ...contact });
+    const need = occupied(hold.start, service);
+    this.appointments.set(ref, {
+      ref,
+      serviceId: service.id,
+      resourceId: hold.resourceId,
+      start: hold.start,
+      occupiedEnd: need.end,
+      status: "confirmed",
+      version: 1,
+      contactId,
+      createdAt: now,
+    });
+    this.adoptHold(holdId, ref);
+    this.enqueue(ref, hold.start, contact, now);
+    this.audit.push({ at: now, actor: "visitor", action: "confirmed", ref, detail: { start: hold.start, resourceId: hold.resourceId } });
+    const result: ConfirmResult = { status: "confirmed", ref, version: 1, start: hold.start, resourceId: hold.resourceId };
+    this.idempotency.set(input.idempotencyKey, result);
+    return result;
+  }
+
+  async reschedule(input: {
+    ref: string;
+    expectedVersion: number;
+    holdId: string;
+    sessionKey: string;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ChangeResult> {
+    const replay = this.idempotency.get(input.idempotencyKey) as ChangeResult | undefined;
+    if (replay) return replay;
+    const { ref, expectedVersion, holdId, sessionKey, now } = input;
+    this.purgeExpired(now);
+    const appointment = this.appointments.get(ref);
+    if (!appointment) return { status: "not-found" };
+    if (appointment.status === "cancelled") return { status: "cancelled" };
+    if (appointment.version !== expectedVersion) return { status: "stale" };
+    const hold = this.holds.get(holdId);
+    // Every failure below returns before anything is touched: the original stays booked.
+    if (!hold) return { status: "expired" };
+    if (hold.sessionKey !== sessionKey) return { status: "not-owner" };
+    const service = this.service(hold.serviceId)!;
+    const prior = { start: appointment.start, resourceId: appointment.resourceId, version: appointment.version };
+    // The swap: release the old time, adopt the held one, in one step.
+    this.allocations = this.allocations.filter((a) => !(a.kind === "appointment" && a.ownerId === ref));
+    this.adoptHold(holdId, ref);
+    appointment.start = hold.start;
+    appointment.resourceId = hold.resourceId;
+    appointment.occupiedEnd = occupied(hold.start, service).end;
+    appointment.version += 1;
+    for (const job of this.pendingJobs(ref)) job.status = "cancelled";
+    this.enqueue(ref, hold.start, this.contacts.get(appointment.contactId)!, now);
+    this.audit.push({ at: now, actor: "visitor", action: "moved", ref, prior, detail: { start: hold.start, resourceId: hold.resourceId } });
+    const result: ChangeResult = { status: "moved", ref, version: appointment.version, start: hold.start, resourceId: hold.resourceId };
+    this.idempotency.set(input.idempotencyKey, result);
+    return result;
+  }
+
+  async cancel(input: { ref: string; expectedVersion: number; idempotencyKey: string; now: number }): Promise<CancelResult> {
+    const replay = this.idempotency.get(input.idempotencyKey) as CancelResult | undefined;
+    if (replay) return replay;
+    const { ref, expectedVersion, now } = input;
+    const appointment = this.appointments.get(ref);
+    if (!appointment) return { status: "not-found" };
+    if (appointment.status === "cancelled" || appointment.version !== expectedVersion) return { status: "stale" };
+    const prior = { start: appointment.start, version: appointment.version };
+    appointment.status = "cancelled";
+    appointment.version += 1;
+    this.allocations = this.allocations.filter((a) => !(a.kind === "appointment" && a.ownerId === ref));
+    for (const job of this.pendingJobs(ref)) job.status = "cancelled";
+    this.jobs.push({ id: this.id("j"), ref, kind: "cancellation", channel: "email", runAt: now, status: "pending" });
+    this.audit.push({ at: now, actor: "visitor", action: "cancelled", ref, prior });
+    const result: CancelResult = { status: "cancelled", ref, version: appointment.version };
+    this.idempotency.set(input.idempotencyKey, result);
+    return result;
+  }
+
+  async requestCallback(input: CallbackInput): Promise<{ ref: string }> {
+    const replay = this.idempotency.get(input.idempotencyKey) as { ref: string } | undefined;
+    if (replay) return replay;
+    if (this.failCallbackStorage) throw new CallbackStorageError();
+    const ref = `CB-${String(this.callbacks.length + 8).padStart(2, "0")}`;
+    this.callbacks.push({
+      ref,
+      firstName: input.firstName,
+      phone: input.phone,
+      language: input.language,
+      topic: input.topic,
+      createdAt: input.now,
+      status: "open",
+    });
+    this.audit.push({ at: input.now, actor: "visitor", action: "callback-requested", ref });
+    const result = { ref };
+    this.idempotency.set(input.idempotencyKey, result);
+    return result;
+  }
+
+  // ---- staff operations ---------------------------------------------------
+
+  /** Take a time off the calendar. Never displaces a booking or a live hold. */
+  block(input: { resourceId: string; start: number; end: number; actor: string; reason: string; now: number }): BlockResult {
+    this.purgeExpired(input.now);
+    const interval = { start: input.start, end: input.end };
+    const clash = this.allocations.filter((a) => a.resourceId === input.resourceId && overlaps(a.interval, interval));
+    const booked = clash.filter((a) => a.kind === "appointment").map((a) => a.ownerId);
+    if (booked.length > 0) return { ok: false, reason: "has-booking", refs: booked };
+    if (clash.some((a) => a.kind === "hold")) return { ok: false, reason: "held", refs: [] };
+    const blockId = this.id("b");
+    this.allocations.push({ id: this.id("a"), resourceId: input.resourceId, interval, kind: "block", ownerId: blockId });
+    this.audit.push({ at: input.now, actor: input.actor, action: "blocked", detail: { ...input, blockId } });
+    return { ok: true, blockId };
+  }
+
+  unblock(blockId: string, actor: string, now: number): void {
+    this.allocations = this.allocations.filter((a) => !(a.kind === "block" && a.ownerId === blockId));
+    this.audit.push({ at: now, actor, action: "unblocked", detail: { blockId } });
+  }
+
+  /** A stale calendar connection closes that resource to new bookings. */
+  setSync(resourceId: string, state: "ok" | "stale", now: number): void {
+    if (state === "stale") this.paused.add(resourceId);
+    else this.paused.delete(resourceId);
+    this.audit.push({ at: now, actor: "system", action: `sync-${state}`, detail: { resourceId } });
+  }
+
+  // ---- internals ----------------------------------------------------------
+
+  private service(id: string): ServiceRule | undefined {
+    return this.services.find((s) => s.id === id);
+  }
+
+  private id(prefix: string): string {
+    return `${prefix}_${++this.seq}`;
+  }
+
+  private isBusy(resourceId: string, need: Interval): boolean {
+    return this.allocations.some((a) => a.resourceId === resourceId && overlaps(a.interval, need));
+  }
+
+  private busyMap(): Map<string, Interval[]> {
+    const map = new Map<string, Interval[]>();
+    for (const a of this.allocations) {
+      const list = map.get(a.resourceId) ?? [];
+      list.push(a.interval);
+      map.set(a.resourceId, list);
+    }
+    return map;
+  }
+
+  private purgeExpired(now: number): void {
+    for (const hold of Array.from(this.holds.values())) {
+      if (hold.expiresAt <= now) this.dropHold(hold.id);
+    }
+  }
+
+  private dropHold(holdId: string): void {
+    this.holds.delete(holdId);
+    this.allocations = this.allocations.filter((a) => !(a.kind === "hold" && a.ownerId === holdId));
+  }
+
+  /** Turn a hold's allocation into the appointment's allocation. */
+  private adoptHold(holdId: string, ref: string): void {
+    const allocation = this.allocations.find((a) => a.kind === "hold" && a.ownerId === holdId);
+    if (allocation) {
+      allocation.kind = "appointment";
+      allocation.ownerId = ref;
+    }
+    this.holds.delete(holdId);
+  }
+
+  private enqueue(ref: string, start: number, contact: Contact, now: number): void {
+    const add = (kind: JobKind, channel: "email" | "sms", runAt: number) => {
+      // A reminder whose moment has already passed is skipped, never sent late.
+      if (runAt >= now) this.jobs.push({ id: this.id("j"), ref, kind, channel, runAt, status: "pending" });
+    };
+    add("confirmation", "email", now);
+    add("reminder-day-before", "email", start - 24 * HOUR);
+    add("reminder-same-day", contact.smsConsent ? "sms" : "email", start - 2 * HOUR);
+  }
+}

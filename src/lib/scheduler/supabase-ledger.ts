@@ -1,0 +1,205 @@
+import { candidateStarts, computeSlots } from "./availability";
+import { CallbackStorageError } from "./ledger";
+import type { CallbackInput, CancelResult, ChangeResult, ConfirmResult, HoldResult, Ledger } from "./ledger";
+import type { Contact, Interval, OfficeRules, ServiceRule, Slot, Weekday } from "./types";
+
+/**
+ * The production ledger: the same operations as MemoryLedger, run as Postgres
+ * functions in the law firm's own Supabase project (supabase/migrations).
+ *
+ * Server-side only. It needs the service-role key, which must never reach the
+ * browser. The database clock is the authority for holds and expiry; the `now`
+ * arguments are used only for the engine's notice and horizon rules.
+ *
+ * NOT YET EXERCISED FROM THE APP: the database functions are tested
+ * (supabase/tests/ledger_contract.sql), but this adapter has only been
+ * type-checked. Run the booking flow against a staging key before launch.
+ */
+
+interface ServiceRow {
+  id: string;
+  name: string;
+  duration_min: number;
+  buffer_after_min: number;
+  step_min: number;
+  notice_business_min: number;
+  horizon_days: number;
+}
+
+interface InputsRow {
+  service: ServiceRow | null;
+  office_hours: Array<{ weekday: number; open: string; close: string }>;
+  closures: string[];
+  resources: string[];
+  busy: Array<{ resource_id: string; start: string; end: string }>;
+}
+
+const OFFICE_TIME_ZONE = "America/New_York";
+const DAY = 86_400_000;
+
+export class SupabaseLedger implements Ledger {
+  constructor(
+    private readonly url: string,
+    private readonly serviceKey: string,
+  ) {}
+
+  private async rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+    const response = await fetch(`${this.url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: {
+        apikey: this.serviceKey,
+        authorization: `Bearer ${this.serviceKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(args),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Scheduler database call ${fn} failed with status ${response.status}`);
+    return (await response.json()) as T;
+  }
+
+  private async inputs(serviceId: string, now: number) {
+    const row = await this.rpc<InputsRow>("sched_availability_inputs", {
+      p_service: serviceId,
+      p_from: new Date(now).toISOString(),
+      p_to: new Date(now + 60 * DAY).toISOString(),
+    });
+    if (!row.service) return null;
+    const service: ServiceRule = {
+      id: row.service.id,
+      name: row.service.name,
+      durationMin: row.service.duration_min,
+      bufferAfterMin: row.service.buffer_after_min,
+      stepMin: row.service.step_min,
+      noticeBusinessMin: row.service.notice_business_min,
+      horizonDays: row.service.horizon_days,
+      resourceIds: row.resources,
+    };
+    const office: OfficeRules = { timeZone: OFFICE_TIME_ZONE, hours: {}, closures: row.closures };
+    for (const h of row.office_hours) {
+      const day = h.weekday as Weekday;
+      (office.hours[day] ??= []).push({ open: h.open, close: h.close });
+    }
+    const busy = new Map<string, Interval[]>();
+    for (const b of row.busy) {
+      const list = busy.get(b.resource_id) ?? [];
+      list.push({ start: Date.parse(b.start), end: Date.parse(b.end) });
+      busy.set(b.resource_id, list);
+    }
+    return { service, office, busy };
+  }
+
+  async availability(serviceId: string, now: number): Promise<Slot[]> {
+    const inputs = await this.inputs(serviceId, now);
+    if (!inputs) return [];
+    return computeSlots({ service: inputs.service, office: inputs.office, nowMs: now, busy: inputs.busy });
+  }
+
+  async placeHold(input: { serviceId: string; start: number; sessionKey: string; now: number }): Promise<HoldResult> {
+    const inputs = await this.inputs(input.serviceId, input.now);
+    // Office hours, notice, horizon and the grid are the engine's job; the database guards overlap.
+    if (!inputs || !candidateStarts(inputs.service, inputs.office, input.now).includes(input.start)) {
+      return { ok: false, reason: "invalid-slot", alternatives: [] };
+    }
+    const row = await this.rpc<{
+      ok: boolean;
+      reason?: "invalid-slot" | "unavailable" | "paused";
+      hold_id?: string;
+      resource_id?: string;
+      expires_at?: string;
+    }>("sched_place_hold", {
+      p_service: input.serviceId,
+      p_starts: new Date(input.start).toISOString(),
+      p_session: input.sessionKey,
+    });
+    if (row.ok && row.hold_id && row.resource_id && row.expires_at) {
+      return { ok: true, holdId: row.hold_id, resourceId: row.resource_id, start: input.start, expiresAt: Date.parse(row.expires_at) };
+    }
+    const later = computeSlots({ service: inputs.service, office: inputs.office, nowMs: input.now, busy: inputs.busy })
+      .map((s) => s.start)
+      .filter((s) => s > input.start);
+    return { ok: false, reason: row.reason ?? "unavailable", alternatives: later.slice(0, 3) };
+  }
+
+  async confirm(input: {
+    holdId: string;
+    sessionKey: string;
+    contact: Contact;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ConfirmResult> {
+    const c = input.contact;
+    const row = await this.rpc<{ status: string; ref?: string; version?: number; starts_at?: string; resource_id?: string }>(
+      "sched_confirm",
+      {
+        p_hold: input.holdId,
+        p_session: input.sessionKey,
+        p_key: input.idempotencyKey,
+        p_contact: {
+          first_name: c.firstName,
+          last_name: c.lastName,
+          phone: c.phone,
+          email: c.email,
+          language: c.language,
+          sms_consent: c.smsConsent,
+          verified_channel: c.verifiedChannel,
+        },
+        p_topic: c.topic,
+      },
+    );
+    if (row.status === "confirmed" && row.ref && row.starts_at && row.resource_id) {
+      return { status: "confirmed", ref: row.ref, version: row.version ?? 1, start: Date.parse(row.starts_at), resourceId: row.resource_id };
+    }
+    return { status: row.status as "expired" | "not-owner" | "unverified" | "paused" };
+  }
+
+  async reschedule(input: {
+    ref: string;
+    expectedVersion: number;
+    holdId: string;
+    sessionKey: string;
+    idempotencyKey: string;
+    now: number;
+  }): Promise<ChangeResult> {
+    const row = await this.rpc<{ status: string; ref?: string; version?: number; starts_at?: string; resource_id?: string }>(
+      "sched_reschedule",
+      {
+        p_ref: input.ref,
+        p_version: input.expectedVersion,
+        p_hold: input.holdId,
+        p_session: input.sessionKey,
+        p_key: input.idempotencyKey,
+      },
+    );
+    if (row.status === "moved" && row.ref && row.starts_at && row.resource_id && row.version) {
+      return { status: "moved", ref: row.ref, version: row.version, start: Date.parse(row.starts_at), resourceId: row.resource_id };
+    }
+    return { status: row.status as "not-found" | "cancelled" | "stale" | "expired" | "not-owner" };
+  }
+
+  async cancel(input: { ref: string; expectedVersion: number; idempotencyKey: string; now: number }): Promise<CancelResult> {
+    const row = await this.rpc<{ status: string; ref?: string; version?: number }>("sched_cancel", {
+      p_ref: input.ref,
+      p_version: input.expectedVersion,
+      p_key: input.idempotencyKey,
+    });
+    if (row.status === "cancelled" && row.ref && row.version) {
+      return { status: "cancelled", ref: row.ref, version: row.version };
+    }
+    return { status: row.status as "not-found" | "stale" };
+  }
+
+  async requestCallback(input: CallbackInput): Promise<{ ref: string }> {
+    try {
+      return await this.rpc<{ ref: string }>("sched_request_callback", {
+        p_first_name: input.firstName,
+        p_phone: input.phone,
+        p_language: input.language,
+        p_topic: input.topic,
+        p_key: input.idempotencyKey,
+      });
+    } catch {
+      throw new CallbackStorageError();
+    }
+  }
+}
