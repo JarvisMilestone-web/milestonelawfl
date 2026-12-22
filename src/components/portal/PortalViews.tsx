@@ -11,12 +11,14 @@ import {
   ChevronRight,
   CloudUpload,
   FileText,
+  History,
   IdCard,
   List,
   LoaderCircle,
   Lock,
   Mail,
   MapPin,
+  MessageSquare,
   Minus,
   Network,
   PenLine,
@@ -354,11 +356,18 @@ export function OverviewView({ state, go }: ViewProps) {
     setGreeting(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Welcome back");
   }, []);
   const lines = activity(state).slice(0, 3);
+  const uploads = state.deed === "requested" ? 1 : 2;
 
   return (
     <>
+      {/* On a phone the overview is one thing to do; on a wider screen it greets the client. */}
       <Title eyebrow={[SAMPLE.matter.kind, `Sample matter ${SAMPLE.matter.number}`]}>
-        {greeting}, <em>{SAMPLE.client.first}.</em>
+        <span className="lg:hidden">
+          One thing <em>to do.</em>
+        </span>
+        <span className="hidden lg:inline">
+          {greeting}, <em>{SAMPLE.client.first}.</em>
+        </span>
       </Title>
       <div className="mt-7 grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:gap-6">
         <section className={cardNavy} aria-labelledby="next-title">
@@ -376,6 +385,14 @@ export function OverviewView({ state, go }: ViewProps) {
               <ArrowRight size={17} aria-hidden />
             </button>
           </div>
+          <p className="mt-6 text-sm text-white/60">Only the law firm can see this matter.</p>
+        </section>
+
+        {/* On a phone, the three things a client reaches for most sit right under the next step. */}
+        <section className={`${card} !py-3 lg:hidden`} aria-label="Shortcuts">
+          <Row icon={MessageSquare} title="Ask the team" sub="Open a private message" onClick={() => go("messages")} />
+          <Row icon={History} title="See past versions" sub={`${uploads} ${uploads === 1 ? "upload" : "uploads"} received`} onClick={() => go("documents")} />
+          <Row icon={Lock} title="Manage access" sub="No Title sharing" onClick={() => go("connections")} />
         </section>
 
         <section className={card} aria-labelledby="progress-title">
