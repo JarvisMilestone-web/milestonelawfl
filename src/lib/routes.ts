@@ -1,3 +1,6 @@
+import { isReviewed } from "./language-pages";
+import { REVIEWED_PAGE_LANGUAGES } from "./scheduler/config";
+
 /**
  * Every public page, once. The sitemap, llms.txt and a test that walks the
  * app folder all read this list, so a new page cannot be forgotten in one of
@@ -9,7 +12,7 @@
  * and its planning page (the marketing model) only from the desk itself;
  * the portal's sample matter is reached only from the portal preview page.
  */
-export const PRIVATE_ROUTES: readonly string[] = ["/desk/", "/desk/model/", "/portal/sample/"];
+const ALWAYS_PRIVATE: readonly string[] = ["/desk/", "/desk/model/", "/portal/sample/"];
 
 export interface PublicRoute {
   path: string;
@@ -19,7 +22,7 @@ export interface PublicRoute {
   priority: number;
 }
 
-export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+const BASE_ROUTES: readonly PublicRoute[] = [
   { path: "/", title: "Home", about: "Wills, trusts and real estate law in Hallandale Beach, South Florida, since 1980.", priority: 1 },
   { path: "/schedule/", title: "Book a free 20-minute call", about: "Choose a time for a free phone call with an attorney. Booking creates no engagement.", priority: 0.9 },
   { path: "/pricing/", title: "Fees", about: "Every published flat fee, a scope comparison and a scope builder.", priority: 0.9 },
@@ -42,3 +45,26 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { path: "/privacy/", title: "Privacy policy", about: "What the website collects when you book a call or ask for a callback.", priority: 0.3 },
   { path: "/terms/", title: "Terms of use", about: "Attorney advertising, no attorney-client relationship, limits of the information.", priority: 0.3 },
 ];
+
+/**
+ * The Russian and Ukrainian summary pages. Each is private while it is a draft
+ * and public once the firm has approved it (see REVIEWED_PAGE_LANGUAGES), so
+ * approving a language moves its page from one list to the other by itself.
+ */
+const LANGUAGE_ROUTES: readonly (PublicRoute & { lang: string })[] = [
+  { lang: "ru", path: "/ru/", title: "По-русски", about: "The firm's services, published fees and first call, in Russian.", priority: 0.6 },
+  { lang: "uk", path: "/uk/", title: "Українською", about: "The firm's services, published fees and first call, in Ukrainian.", priority: 0.6 },
+];
+
+export function routesFor(reviewed: readonly string[]): { publicRoutes: PublicRoute[]; privateRoutes: string[] } {
+  const approved = LANGUAGE_ROUTES.filter((r) => isReviewed(r.lang, reviewed));
+  const drafts = LANGUAGE_ROUTES.filter((r) => !isReviewed(r.lang, reviewed));
+  return {
+    publicRoutes: [...BASE_ROUTES, ...approved.map((r) => ({ path: r.path, title: r.title, about: r.about, priority: r.priority }))],
+    privateRoutes: [...ALWAYS_PRIVATE, ...drafts.map((r) => r.path)],
+  };
+}
+
+const current = routesFor(REVIEWED_PAGE_LANGUAGES);
+export const PUBLIC_ROUTES: readonly PublicRoute[] = current.publicRoutes;
+export const PRIVATE_ROUTES: readonly string[] = current.privateRoutes;

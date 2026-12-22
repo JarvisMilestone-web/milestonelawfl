@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Menu, Phone, Search, X } from "lucide-react";
+import { isReviewed, languageHref } from "@/lib/language-pages";
 import { LANGUAGES, NAV, SITE } from "@/lib/site";
 import type { NavGroup } from "@/lib/site";
 
@@ -197,9 +198,9 @@ export default function Header() {
                     </span>
                   ) : (
                     <Link
-                      href={`/schedule/?lang=${l.id}`}
+                      href={languageHref(l.id)}
                       lang={l.id}
-                      title={`Request a call in ${l.english}`}
+                      title={isReviewed(l.id) ? `This site in ${l.english}` : `Request a call in ${l.english}`}
                       className="text-white/85 no-underline hover:text-white"
                     >
                       {l.label}
@@ -334,7 +335,7 @@ export default function Header() {
             <ul className="mt-3 flex flex-wrap gap-2">
               {LANGUAGES.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/schedule/?lang=${l.id}`} lang={l.id} onClick={() => setMenuOpen(false)} className="chip no-underline">
+                  <Link href={languageHref(l.id)} lang={l.id} onClick={() => setMenuOpen(false)} className="chip no-underline">
                     {l.label}
                   </Link>
                 </li>

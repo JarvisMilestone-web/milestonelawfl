@@ -76,3 +76,14 @@ export const OFFERED_LANGUAGES: readonly Language[] = ["en", "ru", "uk"];
  * added here, a visitor who asked for it receives the English email.
  */
 export const REVIEWED_EMAIL_LANGUAGES: readonly Language[] = ["en"];
+
+/**
+ * Languages whose website page the firm has read and approved.
+ *
+ * Russian and Ukrainian summary pages exist (src/lib/language-pages.ts) as
+ * DRAFTS written for review. Until an attorney who reads the language approves
+ * the page and the language is added here, the page stays out of the menus,
+ * out of the sitemap and closed to search engines, and says it is a draft.
+ * Adding a language here is the only change needed to publish its page.
+ */
+export const REVIEWED_PAGE_LANGUAGES: readonly Language[] = ["en"];
