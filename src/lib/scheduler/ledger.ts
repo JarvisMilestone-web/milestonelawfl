@@ -659,6 +659,7 @@ export class MemoryLedger implements Ledger {
           status: a.status,
           version: a.version,
           start: a.start,
+          resourceId: this.allocations.find((x) => x.kind === "appointment" && x.ownerId === a.ref)?.resourceId ?? null,
           topic: c.topic,
           firstName: c.firstName,
           lastName: c.lastName,
@@ -670,8 +671,16 @@ export class MemoryLedger implements Ledger {
         };
       });
     const reasons = new Map(this.extraClosures.map((c) => [c.date, c.reason]));
+    const service = this.services[0];
     return {
       now,
+      calendar: {
+        timeZone: this.office.timeZone,
+        hours: this.office.hours,
+        durationMin: service?.durationMin ?? 20,
+        bufferAfterMin: service?.bufferAfterMin ?? 0,
+        stepMin: service?.stepMin ?? 30,
+      },
       appointments,
       callbacks: this.callbacks.filter((k) => k.status !== "done" || k.createdAt >= now - 2 * DAY).map((k) => ({ ...k })),
       failedNotices: this.jobs

@@ -1,4 +1,5 @@
 import { candidateStarts, computeSlots } from "./availability";
+import { INITIAL_CALL, OFFICE } from "./config";
 import { CallbackStorageError } from "./ledger";
 import type {
   AppointmentView,
@@ -275,6 +276,7 @@ export class SupabaseLedger implements Ledger {
         status: "confirmed" | "cancelled";
         version: number;
         starts_at: string;
+        resource_id?: string | null;
         topic: Topic;
         first_name: string;
         last_name: string;
@@ -291,13 +293,25 @@ export class SupabaseLedger implements Ledger {
       blocks: Array<{ id: string; resource_id: string; from: string; to: string; note: string | null }>;
       closures: Array<{ date: string; reason: string | null }>;
     }>("sched_desk_overview", { p_days: input.days ?? 14 });
+    // The office's hours and the shape of a call, read from the database so the desk draws the real calendar.
+    const inputs = await this.inputs(INITIAL_CALL.id, input.now);
+    const service = inputs?.service ?? INITIAL_CALL;
+    const office = inputs?.office ?? OFFICE;
     return {
       now: Date.parse(row.now),
+      calendar: {
+        timeZone: office.timeZone,
+        hours: office.hours,
+        durationMin: service.durationMin,
+        bufferAfterMin: service.bufferAfterMin,
+        stepMin: service.stepMin,
+      },
       appointments: row.appointments.map((a) => ({
         ref: a.ref,
         status: a.status,
         version: a.version,
         start: Date.parse(a.starts_at),
+        resourceId: a.resource_id ?? null,
         topic: a.topic,
         firstName: a.first_name,
         lastName: a.last_name,

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, CircleAlert, CircleCheck, LogOut, Phone, PhoneCall, RefreshCw, ShieldCheck } from "lucide-react";
-import type { DeskAppointment, DeskBlock, DeskCallback, DeskClosure, DeskFailedNotice, DeskResource } from "@/lib/scheduler/desk-types";
+import DayGrid from "@/app/desk/DayGrid";
+import type { DeskAppointment, DeskBlock, DeskCalendar, DeskCallback, DeskClosure, DeskFailedNotice, DeskResource } from "@/lib/scheduler/desk-types";
 import { dateKey, localToUtc } from "@/lib/scheduler/time";
 
 /**
@@ -20,6 +21,7 @@ const LANGUAGE: Record<string, string> = { en: "English", ru: "Russian", uk: "Uk
 interface Overview {
   staff: string;
   now: number;
+  calendar: DeskCalendar;
   appointments: DeskAppointment[];
   callbacks: DeskCallback[];
   failedNotices: DeskFailedNotice[];
@@ -157,6 +159,14 @@ export default function Desk() {
     return result.ok;
   }
 
+  /** Why a block was refused, in words staff can act on. */
+  const blockClash = (refs: string[], reason: string) =>
+    reason === "has-booking"
+      ? `${refs.join(", ")} ${refs.length === 1 ? "is" : "are"} booked in that time. Phone ${refs.length === 1 ? "that person" : "those people"} and move the call first; nothing was blocked.`
+      : reason === "held"
+        ? "A visitor is holding a time inside that period right now, or it overlaps time already blocked. Try again in a few minutes."
+        : "That time could not be blocked. Check the date and times.";
+
   async function submitBlock(e: React.FormEvent) {
     e.preventDefault();
     if (!data) return;
@@ -168,13 +178,7 @@ export default function Desk() {
     const start = localToUtc(y, m, d, fh, fm, TZ);
     const end = localToUtc(y, m, d, th, tm, TZ);
     if (end <= start) return setNotice("The end time must be after the start time.");
-    const done = await act("block", { resourceId, start, end, note: block.note }, (refs, reason) =>
-      reason === "has-booking"
-        ? `${refs.join(", ")} ${refs.length === 1 ? "is" : "are"} booked in that time. Phone ${refs.length === 1 ? "that person" : "those people"} and move the call first; nothing was blocked.`
-        : reason === "held"
-          ? "A visitor is holding a time inside that period right now, or it overlaps time already blocked. Try again in a few minutes."
-          : "That time could not be blocked. Check the date and times.",
-    );
+    const done = await act("block", { resourceId, start, end, note: block.note }, blockClash);
     if (done) setBlock((b) => ({ ...b, note: "" }));
   }
 
@@ -446,12 +450,20 @@ export default function Desk() {
         )}
       </section>
 
+      {/* One day on one line: click a time to block it or open it again. */}
+      <DayGrid
+        data={data}
+        busy={busy}
+        onBlock={(resourceId, start, end) => void act("block", { resourceId, start, end, note: "" }, blockClash)}
+        onUnblock={(id) => void act("unblock", { id })}
+      />
+
       {/* Time off the calendar */}
-      <section className="mt-12 grid gap-5 lg:grid-cols-2" aria-label="Time off the calendar">
+      <section className="mt-5 grid gap-5 lg:grid-cols-2" aria-label="Time off the calendar">
         <div className={card}>
           <h2 className="flex items-center gap-3 font-serif text-[1.7rem]">
             <CalendarClock size={24} aria-hidden className="text-teal-300" />
-            Block time
+            Block a longer stretch
           </h2>
           <p className="mt-2 text-white/65">Takes those hours off the booking page. It never displaces a call already booked.</p>
           <form onSubmit={submitBlock} className="mt-5 grid gap-4 sm:grid-cols-3">

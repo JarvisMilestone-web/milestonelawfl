@@ -1,5 +1,5 @@
 import type { JobKind } from "./ledger";
-import type { Language, Topic } from "./types";
+import type { Language, OfficeRules, Topic } from "./types";
 
 /**
  * What the staff desk reads and does. These shapes are the same whether the
@@ -16,6 +16,8 @@ export interface DeskAppointment {
   status: "confirmed" | "cancelled";
   version: number;
   start: number;
+  /** The line the call is on. Null once the call is cancelled, when it holds no time. */
+  resourceId: string | null;
   topic: Topic;
   firstName: string;
   lastName: string;
@@ -68,8 +70,20 @@ export interface DeskClosure {
   reason: string | null;
 }
 
+/** What the desk needs to draw a day: the office's hours and the shape of a call. */
+export interface DeskCalendar {
+  timeZone: string;
+  /** Opening windows per weekday (0 = Sunday), as "HH:MM" office time. */
+  hours: OfficeRules["hours"];
+  /** Length of a call, the time kept free after it, and the gap between start times, in minutes. */
+  durationMin: number;
+  bufferAfterMin: number;
+  stepMin: number;
+}
+
 export interface DeskOverview {
   now: number;
+  calendar: DeskCalendar;
   appointments: DeskAppointment[];
   callbacks: DeskCallback[];
   failedNotices: DeskFailedNotice[];

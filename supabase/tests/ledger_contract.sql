@@ -7,8 +7,8 @@
 -- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
 -- notices and the manage-link lookup (0004); 37-45 cover telling the office
 -- (0005); 46-48 cover the request limits (0006); 49-52 cover what the staff
--- desk reads and its callback queue (0008); 53-59 cover time off the calendar
--- (0009). On a database without 0009 the last seven are replaced by one line
+-- desk reads and its callback queue (0008, and the call's line from 0010);
+-- 53-59 cover time off the calendar (0009). On a database without 0009 the last seven are replaced by one line
 -- that says they were not run, with "pass": null: 52 passes and that line.
 --
 -- The two sequences still advance (sequences do not roll back).
@@ -314,7 +314,7 @@ begin
     res->>'status' = 'confirmed' and res->>'first_name' = 'Test' and res->>'last_name' = 'Visitor'
     and res->>'phone' = '(954) 555-0142' and res->>'email' = 'test@example.com' and res->>'language' = 'en'
     and res->>'topic' = 'wills-trusts' and (res->>'starts_at')::timestamptz = u and n = 0 and n2 = 1
-    and (jb->>'office_failed')::int = 1);
+    and (jb->>'office_failed')::int = 1 and res->>'resource_id' = rid);
 
   select public_ref into cbref from sched_callbacks where first_name = 'Sam';
   select e into res from jsonb_array_elements(jb->'callbacks') e where e->>'ref' = cbref;
