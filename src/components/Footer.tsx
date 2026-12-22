@@ -17,6 +17,7 @@ const columns: { title: string; links: { href: string; label: string; external?:
     links: [
       { href: "/real-estate-law/", label: "Real estate law" },
       { href: "/title-company/", label: "Milestone Title" },
+      { href: "/realtor-plan/", label: "Realtor legal plan" },
       { href: `${SITE.titleSite}/closing-cost-calculator`, label: "Closing cost calculator", external: true },
       { href: `${SITE.titleSite}/seller-net-sheet`, label: "Seller net sheet", external: true },
     ],
@@ -114,6 +115,9 @@ export default function Footer() {
               </Link>
               <Link href="/terms/" className="text-white/60 no-underline hover:text-white">
                 Terms
+              </Link>
+              <Link href="/accessibility-statement/" className="text-white/60 no-underline hover:text-white">
+                Accessibility
               </Link>
             </p>
           </div>

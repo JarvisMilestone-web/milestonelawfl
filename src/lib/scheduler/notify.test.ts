@@ -214,6 +214,12 @@ describe("sender settings", () => {
     expect(publicUrlFrom({ SCHEDULER_PUBLIC_URL: "example.test" })).toBeNull();
     expect(publicUrlFrom({ SCHEDULER_PUBLIC_URL: "javascript:alert(1)" })).toBeNull();
     expect(publicUrlFrom({})).toBeNull();
+    // With no setting, links follow the project's production domain.
+    expect(publicUrlFrom({ VERCEL_PROJECT_PRODUCTION_URL: "milestonelawfl.com" })).toBe("https://milestonelawfl.com");
+    expect(publicUrlFrom({ SCHEDULER_PUBLIC_URL: "https://example.test", VERCEL_PROJECT_PRODUCTION_URL: "milestonelawfl.com" })).toBe("https://example.test");
+    // A setting that is present but wrong is never silently replaced.
+    expect(publicUrlFrom({ SCHEDULER_PUBLIC_URL: "example.test", VERCEL_PROJECT_PRODUCTION_URL: "milestonelawfl.com" })).toBeNull();
+    expect(publicUrlFrom({ VERCEL_PROJECT_PRODUCTION_URL: "evil.test/path?x" })).toBeNull();
     expect(manageLink("https://example.test", "MM-1042", "9.sig")).toBe("https://example.test/schedule/#manage=MM-1042.9.sig");
   });
 

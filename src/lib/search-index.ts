@@ -32,6 +32,8 @@ const pages: SearchEntry[] = [
   { id: "attorneys", group: "Pages", title: "Attorneys", sub: "Who will answer your call", href: "/attorneys/", keywords: "lawyer neil milestone jan muroff milestone team staff bar number" },
   { id: "faq", group: "Pages", title: "Common questions", sub: "Plain answers before you call", href: "/faq/", keywords: "faq questions answers help" },
   { id: "contact", group: "Pages", title: "Contact and directions", sub: `${SITE.street}, ${SITE.city}`, href: "/contact/", keywords: "address map office directions email hours location" },
+  { id: "realtor", group: "Pages", title: "Realtor legal plan", sub: "For agents and brokers", href: "/realtor-plan/", keywords: "realtor agent broker subscription partner contract review" },
+  { id: "accessibility", group: "Pages", title: "Accessibility statement", href: "/accessibility-statement/", keywords: "wcag screen reader keyboard disability" },
   { id: "privacy", group: "Pages", title: "Privacy policy", href: "/privacy/", keywords: "data cookies" },
   { id: "terms", group: "Pages", title: "Terms of use", href: "/terms/", keywords: "disclaimer legal" },
 ];

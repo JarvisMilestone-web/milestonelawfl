@@ -81,6 +81,7 @@ export const NAV: NavGroup[] = [
       { href: "/real-estate-law/", title: "Real estate law", sub: "Contracts, closings and deeds" },
       { href: "/tools/home-layers/", title: "The home in four layers", sub: "Does your home fit your plan?" },
       { href: "/title-company/", title: "Milestone Title", sub: "Title and settlement, a separate company" },
+      { href: "/realtor-plan/", title: "Realtor legal plan", sub: "For agents and brokers" },
       {
         href: `${SITE.titleSite}/closing-cost-calculator`,
         title: "Closing cost calculator",

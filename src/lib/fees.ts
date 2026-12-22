@@ -166,3 +166,11 @@ export function packageRate(f: Fee | string): readonly [number, number] | null {
 export function span(low: number, high: number): string {
   return low === high ? money(low) : `${money(low)}–${money(high)}`;
 }
+
+/** The Realtor legal plan: a monthly subscription for real estate professionals, kept apart from client fees. */
+export const REALTOR_PLAN = { basic: 0, premium: 99 } as const;
+
+/** "Free" or "$99 a month". */
+export function monthly(amount: number): string {
+  return amount === 0 ? "Free" : money(amount) + " a month";
+}

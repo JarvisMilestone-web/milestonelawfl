@@ -1,0 +1,33 @@
+/**
+ * Every public page, once. The sitemap, llms.txt and a test that walks the
+ * app folder all read this list, so a new page cannot be forgotten in one of
+ * them.
+ */
+export interface PublicRoute {
+  path: string;
+  title: string;
+  about: string;
+  /** How much the page matters to a visitor arriving from a search engine. */
+  priority: number;
+}
+
+export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  { path: "/", title: "Home", about: "Wills, trusts and real estate law in Hallandale Beach, South Florida, since 1980.", priority: 1 },
+  { path: "/schedule/", title: "Book a free 20-minute call", about: "Choose a time for a free phone call with an attorney. Booking creates no engagement.", priority: 0.9 },
+  { path: "/pricing/", title: "Fees", about: "Every published flat fee, a scope comparison and a scope builder.", priority: 0.9 },
+  { path: "/wills/", title: "Wills and estate planning", about: "A Florida will with power of attorney, healthcare surrogate, living will and HIPAA authorization.", priority: 0.8 },
+  { path: "/trusts/", title: "Revocable living trusts", about: "What a revocable living trust does and does not do, and how it is funded.", priority: 0.8 },
+  { path: "/real-estate-law/", title: "Real estate law", about: "Contracts, closings and deeds in Broward and Miami-Dade.", priority: 0.8 },
+  { path: "/attorneys/", title: "Attorneys", about: "The firm's attorneys and staff, with Florida Bar numbers.", priority: 0.7 },
+  { path: "/milestone-complete/", title: "The Milestone Complete", about: "An estate plan from the law firm and a closing at Milestone Title, engaged separately.", priority: 0.7 },
+  { path: "/title-company/", title: "Milestone Title, a separate company", about: "What the title company does and how it differs from the law firm.", priority: 0.6 },
+  { path: "/tools/", title: "Tools", about: "Free preparation tools that run in the browser.", priority: 0.6 },
+  { path: "/tools/meeting-planner/", title: "Meeting planner", about: "Build the questions to bring to a first call: a will, a trust or both?", priority: 0.7 },
+  { path: "/tools/home-layers/", title: "The home in four layers", about: "A sample home in four layers: deed, trust, recording and aftercare.", priority: 0.7 },
+  { path: "/faq/", title: "Common questions", about: "General answers about the first call, wills, trusts, deeds and closings.", priority: 0.7 },
+  { path: "/realtor-plan/", title: "Realtor legal plan", about: "A legal service plan for South Florida real estate professionals.", priority: 0.5 },
+  { path: "/contact/", title: "Contact and directions", about: "Phone numbers, office hours, address and a callback request.", priority: 0.6 },
+  { path: "/accessibility-statement/", title: "Accessibility statement", about: "How this website is built to be usable by everyone, and how to report a problem.", priority: 0.3 },
+  { path: "/privacy/", title: "Privacy policy", about: "What the website collects when you book a call or ask for a callback.", priority: 0.3 },
+  { path: "/terms/", title: "Terms of use", about: "Attorney advertising, no attorney-client relationship, limits of the information.", priority: 0.3 },
+];

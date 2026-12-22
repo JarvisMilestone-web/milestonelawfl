@@ -40,11 +40,19 @@ export interface SendReport {
   withdrawn: number;
 }
 
-/** The public address without a trailing slash, or null when it is missing or not http(s). */
+/**
+ * The public address without a trailing slash, or null when there is none.
+ *
+ * SCHEDULER_PUBLIC_URL wins when it is set. Otherwise the address is the
+ * project's production domain, which Vercel supplies to every deployment: the
+ * vercel.app address today, and the firm's own domain once it is attached.
+ * So emailed links follow the domain without a setting to remember.
+ */
 export function publicUrlFrom(env: Record<string, string | undefined>): string | null {
   const raw = env.SCHEDULER_PUBLIC_URL?.trim();
-  if (!raw || !/^https?:\/\/[^\s/]+/i.test(raw)) return null;
-  return raw.replace(/\/+$/, "");
+  if (raw) return /^https?:\/\/[^\s/]+/i.test(raw) ? raw.replace(/\/+$/, "") : null;
+  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : null;
 }
 
 /**

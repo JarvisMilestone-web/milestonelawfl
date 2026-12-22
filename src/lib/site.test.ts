@@ -5,6 +5,7 @@ import { AGENDA_LIMIT, withItem, withoutItem } from "./agenda";
 import { aloneRate, fee, FEES, figure, packageRate, price, priceNote } from "./fees";
 import { HOME_LAYERS, PLANNER_TOPICS } from "./planner";
 import { QUESTIONS } from "./questions";
+import { PUBLIC_ROUTES } from "./routes";
 import { buildScope } from "./scope";
 import { search, SEARCH_DEFAULTS, SEARCH_INDEX } from "./search-index";
 import { LANGUAGES, LANGUAGES_SENTENCE, NAV } from "./site";
@@ -154,6 +155,27 @@ describe("site search", () => {
   it("has no two entries with the same id", () => {
     const ids = SEARCH_INDEX.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("pages and old addresses", () => {
+  const folders = sources("src/app")
+    .filter(([file]) => file.endsWith("/page.tsx"))
+    .map(([file]) => file.replace("src/app", "").replace(/page\.tsx$/, ""))
+    .sort();
+
+  it("lists every page once, so the sitemap and llms.txt cannot miss one", () => {
+    expect(PUBLIC_ROUTES.map((r) => r.path).sort()).toEqual(folders);
+    expect(PUBLIC_ROUTES.every((r) => r.title && r.about && r.priority > 0 && r.priority <= 1)).toBe(true);
+  });
+
+  it("sends the old site's addresses only to pages that exist", () => {
+    const config = readFileSync("next.config.mjs", "utf8");
+    const moved = Array.from(config.matchAll(/\["(\/[a-z-]+)", "(\/[a-z-/]*)"\]/g)).map((m) => ({ from: `${m[1]}/`, to: m[2] }));
+    expect(moved.length).toBeGreaterThan(8);
+    expect(moved.filter((m) => !folders.includes(m.to))).toEqual([]);
+    // An old address must not also be a live page, or the page would be unreachable.
+    expect(moved.filter((m) => folders.includes(m.from))).toEqual([]);
   });
 });
 
