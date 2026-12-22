@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Phone } from "lucide-react";
 import { readyHref } from "@/lib/checklist";
+import { callIcs, icsFileName } from "@/lib/scheduler/ics";
 import { LANGUAGES } from "@/lib/site";
 
 /**
@@ -235,6 +236,20 @@ export default function BookingFlow() {
   const shownStart = booking && step === "done" ? booking.start : (hold?.start ?? start);
   // A text reminder is asked for only where the server says one can be sent.
   const wantsText = sms && avail?.textReminders === true;
+
+  /** Hand the visitor a calendar file for the booked call. It is made in the browser; nothing is requested from the server. */
+  function addToCalendar() {
+    if (!booking) return;
+    const file = callIcs({ ref: booking.ref, version: booking.version, start: booking.start, durationMin: avail?.durationMin ?? 20, now: Date.now() });
+    const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = icsFileName(booking.ref);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
 
   async function placeHold() {
     if (start === null) return;
@@ -797,6 +812,7 @@ export default function BookingFlow() {
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <button type="button" className="btn-navy" onClick={() => { setEditing(true); setStart(null); go("time"); }}>Reschedule</button>
                     <button type="button" className="btn-ghost !border-danger-600/40 !text-danger-600" onClick={() => { opKey.current = newKey(); go("cancel"); }}>Cancel appointment</button>
+                    <button type="button" className={`${linkButton} ml-2`} onClick={addToCalendar}>Add to calendar</button>
                     <a href="/tools/meeting-planner/" className={`${linkButton} ml-2`}>Prepare questions</a>
                     <a href={readyHref(topicKnown ? topic : null)} className={`${linkButton} ml-2`}>What to have ready</a>
                   </div>
