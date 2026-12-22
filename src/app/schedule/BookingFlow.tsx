@@ -23,6 +23,8 @@ interface Availability {
   canBook: boolean;
   timeZone: string;
   durationMin: number;
+  /** False until text messages are built; the page then offers email only. */
+  textReminders?: boolean;
   days: Day[];
 }
 interface Booking {
@@ -225,6 +227,8 @@ export default function BookingFlow() {
   const countdown = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
   const day = avail?.days.find((d) => d.key === dayKey) ?? null;
   const shownStart = booking && step === "done" ? booking.start : (hold?.start ?? start);
+  // A text reminder is asked for only where the server says one can be sent.
+  const wantsText = sms && avail?.textReminders === true;
 
   async function placeHold() {
     if (start === null) return;
@@ -288,7 +292,7 @@ export default function BookingFlow() {
           ...form,
           language,
           topic,
-          smsConsent: sms,
+          smsConsent: wantsText,
           understood,
           holdId: hold.holdId,
           code,
@@ -555,10 +559,12 @@ export default function BookingFlow() {
                 <label className="block text-sm font-semibold text-navy-800">Email<input className={`${input} mt-2 font-normal`} type="email" autoComplete="email" value={form.email} onChange={setField("email")} /></label>
               </div>
               <p className="text-sm text-ink-500">That is all we need to place the call. Please do not send documents or the facts of a matter here.</p>
-              <label className="flex items-start gap-3 text-sm text-ink-700">
-                <input type="checkbox" className="mt-1 h-4 w-4" checked={sms} onChange={(e) => setSms(e.target.checked)} />
-                <span>Also send an appointment reminder by text. Optional. Message and data rates may apply. Reply STOP to opt out.</span>
-              </label>
+              {avail.textReminders === true && (
+                <label className="flex items-start gap-3 text-sm text-ink-700">
+                  <input type="checkbox" className="mt-1 h-4 w-4" checked={sms} onChange={(e) => setSms(e.target.checked)} />
+                  <span>Also send an appointment reminder by text. Optional. Message and data rates may apply. Reply STOP to opt out.</span>
+                </label>
+              )}
               <label className="flex items-start gap-3 text-sm text-ink-700">
                 <input type="checkbox" className="mt-1 h-4 w-4" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
                 <span>I understand that scheduling a consultation does not create an attorney-client relationship.</span>
@@ -604,7 +610,7 @@ export default function BookingFlow() {
                   <p className="text-xl font-serif text-navy-800">{form.firstName} {form.lastName}</p>
                   <p>{form.phone} · {form.email}</p>
                   <p>{TOPICS.find((t) => t.id === topic)?.label} · {LANGUAGES.find((l) => l.id === language)?.label} requested</p>
-                  <p>Email receipt{sms ? " and a text reminder" : " only"} · Free</p>
+                  <p>Confirmation and reminders by email{wantsText ? ", plus a text reminder" : ""} · Free</p>
                 </div>
               )}
               <p className="text-sm text-ink-500">No professional relationship is created by reserving a call.</p>

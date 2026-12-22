@@ -1,4 +1,4 @@
-import { FIRM, INITIAL_CALL, OFFICE } from "./config";
+import { FIRM, INITIAL_CALL, OFFICE, TEXT_REMINDERS_ENABLED } from "./config";
 import { canBook } from "./runtime";
 import type { Runtime } from "./runtime";
 import { dateKey } from "./time";
@@ -80,6 +80,8 @@ export async function getAvailability(ctx: Ctx): Promise<ApiResult> {
     timeZone: OFFICE.timeZone,
     durationMin: INITIAL_CALL.durationMin,
     phones: PHONES,
+    /** Whether the page may offer a reminder by text. */
+    textReminders: TEXT_REMINDERS_ENABLED,
   };
   if (!runtime.ledger || !canBook(runtime)) return { status: 200, body: { ...base, days: [] } };
   const slots = await runtime.ledger.availability(INITIAL_CALL.id, ctx.now);
@@ -157,7 +159,8 @@ export async function postAppointment(ctx: Ctx, body: Record<string, unknown>): 
     email: mail,
     language: lang,
     topic: about,
-    smsConsent: body.smsConsent === true,
+    // Consent to a text is recorded only where a text can actually be sent.
+    smsConsent: TEXT_REMINDERS_ENABLED && body.smsConsent === true,
     verifiedChannel: "email",
   };
   const result = await runtime.ledger.confirm({ holdId, sessionKey: ctx.sessionKey, contact, idempotencyKey: key, now: ctx.now });

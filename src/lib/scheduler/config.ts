@@ -35,6 +35,14 @@ export const INITIAL_CALL: ServiceRule = {
 /** A visitor's hold on a time while they enter and verify contact details. */
 export const HOLD_TTL_MS = 5 * 60 * 1000;
 
+/**
+ * Text-message reminders are not built: there is no text provider and no
+ * opt-out handling. While this is false the booking page does not offer a
+ * text reminder and the API ignores a request for one, so nobody is promised
+ * a message that cannot be sent. Turn it on only together with a sender.
+ */
+export const TEXT_REMINDERS_ENABLED = false;
+
 /** How the firm signs its messages. The same details the site already shows. */
 export const FIRM = {
   name: "Muroff, Milestone & Milestone, P.A.",

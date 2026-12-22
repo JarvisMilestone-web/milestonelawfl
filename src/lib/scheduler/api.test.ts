@@ -128,6 +128,18 @@ describe("booking API", () => {
     expect(await postVerify(broken, { email: person.email })).toMatchObject({ status: 503, body: { error: "delivery-unavailable" } });
   });
 
+  it("does not offer or record a text reminder until texts are built", async () => {
+    const ctx = demo();
+    expect((await getAvailability(ctx)).body.textReminders).toBe(false);
+    const { holdId, challenge, code } = await holdAndCode(ctx);
+    // Even a request that asks for a text is booked with email reminders only.
+    const done = await postAppointment(ctx, { ...person, smsConsent: true, holdId, challenge, code, idempotencyKey: "k" });
+    expect(done.body.status).toBe("confirmed");
+    const jobs = ctx.ledger.pendingJobs("MM-1042");
+    expect(jobs.map((j) => j.kind)).toContain("reminder-same-day");
+    expect(jobs.every((j) => j.channel === "email")).toBe(true);
+  });
+
   it("opens a booking from its emailed link, and shows no contact details", async () => {
     const ctx = demo();
     const booked = await bookVia(ctx);
