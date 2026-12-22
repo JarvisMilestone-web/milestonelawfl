@@ -64,7 +64,7 @@ export default function CallbackForm() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ firstName: firstName.trim(), phone, topic, language, idempotencyKey: key.current }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ref?: string; error?: string; field?: string };
+      const data = (await res.json().catch(() => ({}))) as { ref?: string; error?: string; field?: string; message?: string };
       if (res.ok && data.ref) {
         setRef(data.ref);
         setState("done");
@@ -77,7 +77,9 @@ export default function CallbackForm() {
       setProblem(
         data.error === "invalid" && data.field === "phone"
           ? "That phone number does not look complete. Please check it."
-          : `We could not record your request. Please call ${SITE.phones.broward.display}.`,
+          : data.error === "slow-down" && data.message
+            ? data.message
+            : `We could not record your request. Please call ${SITE.phones.broward.display}.`,
       );
       setState("open");
     } catch {

@@ -251,7 +251,7 @@ export default function BookingFlow() {
       );
       await loadAvailability();
     } else {
-      setNotice("We could not hold that time. Please call the office.");
+      setNotice(result.status === 429 && result.data.message ? String(result.data.message) : "We could not hold that time. Please call the office.");
     }
   }
 

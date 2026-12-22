@@ -260,6 +260,16 @@ export class SupabaseLedger implements Ledger {
     }));
   }
 
+  // The database clock decides the window; `now` is not sent.
+  async rateHit(input: { bucket: string; limit: number; windowSec: number; now: number }): Promise<boolean> {
+    const row = await this.rpc<{ allowed: boolean }>("sched_rate_hit", {
+      p_bucket: input.bucket,
+      p_limit: input.limit,
+      p_window_seconds: input.windowSec,
+    });
+    return row.allowed === true;
+  }
+
   async claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]> {
     const rows = await this.rpc<
       Array<{

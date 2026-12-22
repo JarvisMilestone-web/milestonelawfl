@@ -3,10 +3,10 @@
 -- Run against a database that has the scheduler migrations applied. The block
 -- creates two test attorneys, exercises every operation, then RAISES its report
 -- on purpose so that everything it did is rolled back. A result that starts
--- with "LEDGER_REPORT" and shows "pass": true on all 45 lines is a pass.
+-- with "LEDGER_REPORT" and shows "pass": true on all 48 lines is a pass.
 -- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
 -- notices and the manage-link lookup (0004); 37-45 cover telling the office
--- (0005).
+-- (0005); 46-48 cover the request limits (0006).
 --
 -- The two sequences still advance (sequences do not roll back).
 -- On a database with no real bookings, reset them afterwards:
@@ -269,6 +269,26 @@ begin
     and not has_table_privilege('authenticated', 'public.sched_office_notices', 'select')
     and (select relrowsecurity from pg_class where oid = 'public.sched_office_notices'::regclass);
   r := r || jsonb_build_object('t','45 only the service role can read or send office notices','pass', ok);
+
+  -- ---- request limits (0006) -------------------------------------------------
+  res := sched_rate_hit('test:a', 2, 600);
+  res2 := sched_rate_hit('test:a', 2, 600);
+  jb := sched_rate_hit('test:a', 2, 600);
+  r := r || jsonb_build_object('t','46 a bucket allows its limit and refuses the next request','pass',
+    (res->>'allowed')::boolean and (res2->>'allowed')::boolean and not (jb->>'allowed')::boolean and (jb->>'hits')::int = 3);
+
+  res := sched_rate_hit('test:b', 2, 600);
+  res2 := sched_rate_hit('', 2, 600);
+  jb := sched_rate_hit('test:c', 0, 600);
+  r := r || jsonb_build_object('t','47 buckets are separate, and a request that cannot be counted is refused','pass',
+    (res->>'allowed')::boolean and not (res2->>'allowed')::boolean and not (jb->>'allowed')::boolean);
+
+  ok := not has_function_privilege('anon', 'public.sched_rate_hit(text,integer,integer)', 'execute')
+    and not has_function_privilege('authenticated', 'public.sched_rate_hit(text,integer,integer)', 'execute')
+    and has_function_privilege('service_role', 'public.sched_rate_hit(text,integer,integer)', 'execute')
+    and not has_table_privilege('anon', 'public.sched_rate', 'select')
+    and (select relrowsecurity from pg_class where oid = 'public.sched_rate'::regclass);
+  r := r || jsonb_build_object('t','48 only the service role can count requests','pass', ok);
 
   raise exception 'LEDGER_REPORT %', r::text;
 end $$;

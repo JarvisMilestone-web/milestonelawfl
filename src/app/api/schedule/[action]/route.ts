@@ -12,6 +12,7 @@ import {
 } from "@/lib/scheduler/api";
 import type { ApiResult, Ctx } from "@/lib/scheduler/api";
 import { resendMailer, sendVerificationEmail } from "@/lib/scheduler/delivery";
+import { enforceLimits } from "@/lib/scheduler/limits";
 import { publicUrlFrom, sendDueNotices } from "@/lib/scheduler/notify";
 import { officeEmailFrom, sendOfficeNotices } from "@/lib/scheduler/office";
 import { getRuntime } from "@/lib/scheduler/runtime";
@@ -124,6 +125,18 @@ export async function POST(request: Request, { params }: { params: { action: str
   if (!body || typeof body !== "object") return NextResponse.json({ error: "invalid" }, { status: 400 });
   try {
     const ctx = context();
+    // Counted before anything runs. A caller over the limit is told to slow down and nothing is done.
+    if (ctx.runtime.ledger) {
+      const slow = await enforceLimits({
+        ledger: ctx.runtime.ledger,
+        secret: ctx.runtime.secret,
+        action: params.action,
+        body,
+        forwardedFor: request.headers.get("x-forwarded-for"),
+        now: ctx.now,
+      });
+      if (slow) return reply(slow);
+    }
     const result = await handler(ctx, body);
     if (result.status === 200 && TELLS_OFFICE.has(params.action)) await tellOfficeNow(ctx.runtime);
     return reply(result);

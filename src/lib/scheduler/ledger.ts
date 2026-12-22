@@ -185,6 +185,8 @@ export interface Ledger {
   claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]>;
   /** Record what happened to a taken office notice. */
   finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus>;
+  /** Count one request against a bucket. True while the bucket is within its limit for the window. */
+  rateHit(input: { bucket: string; limit: number; windowSec: number; now: number }): Promise<boolean>;
 }
 
 interface Allocation {
@@ -485,6 +487,19 @@ export class MemoryLedger implements Ledger {
     }
     job.lockedUntil = input.now + 2 ** job.attempts * 60_000; // back off 2, 4, 8, 16 minutes
     return "retry";
+  }
+
+  // ---- request limits -------------------------------------------------------
+
+  private readonly rate = new Map<string, number>();
+
+  async rateHit(input: { bucket: string; limit: number; windowSec: number; now: number }): Promise<boolean> {
+    if (!input.bucket || input.limit < 1) return false;
+    const windowMs = Math.max(1, Math.min(input.windowSec, 86_400)) * 1000;
+    const key = `${input.bucket}|${Math.floor(input.now / windowMs) * windowMs}`;
+    const hits = (this.rate.get(key) ?? 0) + 1;
+    this.rate.set(key, hits);
+    return hits <= input.limit;
   }
 
   // ---- telling the office ---------------------------------------------------
