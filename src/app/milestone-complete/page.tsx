@@ -104,8 +104,8 @@ export default function MilestoneCompletePage() {
         <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="overflow-hidden rounded-4xl shadow-card">
             <Photo
-              name="family-8"
-              alt="Grandparents, parents and a child together at home"
+              name="family-1"
+              alt="Multigenerational South Florida family at home"
               sizes="(min-width: 1024px) 40rem, 100vw"
               className="aspect-[4/3] h-full w-full object-cover"
             />

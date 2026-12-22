@@ -14,6 +14,7 @@ import {
   Phone,
   ScrollText,
 } from "lucide-react";
+import HeroSlider from "@/components/HeroSlider";
 import Photo from "@/components/Photo";
 import ScopeCompare from "@/components/ScopeCompare";
 import { Eyebrow, JsonLd, RowLink } from "@/components/ui";
@@ -36,30 +37,14 @@ const firstCall = [
 export default function HomePage() {
   return (
     <>
-      {/* ── Front door ──────────────────────────────────────────────────── */}
-      <section className="relative isolate overflow-hidden bg-ivory-100 lg:min-h-[44rem] lg:bg-navy-900">
-        <div className="lg:absolute lg:inset-0 lg:-z-10">
-          <Photo
-            name="family-1"
-            alt="Three generations of a family at home in South Florida"
-            sizes="100vw"
-            priority
-            className="h-[64vw] max-h-[27rem] w-full object-cover object-[60%_30%] lg:h-full lg:max-h-none lg:object-[70%_22%]"
-          />
-          {/* The veil lets the headline sit on the photograph without hiding the family. */}
-          <div
-            aria-hidden
-            className="absolute inset-0 hidden lg:block"
-            style={{
-              background:
-                "linear-gradient(90deg, rgba(6,13,26,0.95) 0%, rgba(8,21,39,0.86) 30%, rgba(8,21,39,0.42) 58%, rgba(8,21,39,0.08) 100%), linear-gradient(0deg, rgba(6,13,26,0.92) 0%, rgba(6,13,26,0) 34%)",
-            }}
-          />
-        </div>
+      {/* ── Front door: the firm's own crossfading family slider, unchanged ── */}
+      <section className="relative flex min-h-[88vh] items-center overflow-hidden">
+        <HeroSlider />
 
-        <div className="container-site flex flex-col pb-12 pt-9 lg:min-h-[44rem] lg:pb-0 lg:pt-28">
-          <div className="max-w-[44rem]">
-            <p className="eyebrow rise lg:!text-gold-300">
+        <div className="container-site relative z-10 py-28">
+          {/* A soft shadow behind the words only. The slider and its pictures are untouched. */}
+          <div className="max-w-[44rem] [text-shadow:0_2px_22px_rgb(6_13_26_/_0.75)]">
+            <p className="eyebrow rise !text-gold-300">
               <span className="hidden sm:inline">
                 Hallandale Beach
                 <span aria-hidden className="sep">/</span>
@@ -68,62 +53,55 @@ export default function HomePage() {
               <span className="sm:hidden">South Florida · Since {SITE.since}</span>
             </p>
             <h1
-              className="rise mt-5 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.02em] text-navy-900 sm:text-[4rem] lg:text-[5.4rem] lg:text-white"
+              className="rise mt-5 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.02em] text-white sm:text-[4rem] lg:text-[5.4rem]"
               style={{ ["--d" as string]: "70ms" }}
             >
               Protect your family.
               <br />
-              <em className="italic text-gold-600 lg:text-gold-300">Plan for your home.</em>
+              <em className="italic text-gold-300">Plan for your home.</em>
             </h1>
-            <p
-              className="rise mt-6 max-w-[36rem] text-[1.14rem] leading-relaxed text-ink-500 lg:text-[1.3rem] lg:text-white/80"
-              style={{ ["--d" as string]: "140ms" }}
-            >
+            <p className="rise mt-6 max-w-[36rem] text-[1.14rem] leading-relaxed text-white/85 lg:text-[1.3rem]" style={{ ["--d" as string]: "140ms" }}>
               Talk with an attorney about a will, a trust or the deed to your Florida property. Start with a free
               20-minute call.
             </p>
-            <div className="rise mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center" style={{ ["--d" as string]: "210ms" }}>
+            <div className="rise mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center [text-shadow:none]" style={{ ["--d" as string]: "210ms" }}>
               <Link href="/schedule/" className="btn-gold !px-8 !py-4 !text-[1.05rem]">
                 Choose a time
                 <CalendarDays size={19} aria-hidden />
               </Link>
-              <Link href="/pricing/" className="btn-ghost !px-8 !py-4 !text-[1.05rem] lg:hidden">
-                Compare fees
-                <ArrowRight size={18} aria-hidden />
-              </Link>
-              <Link href="/pricing/" className="btn-gold-outline hidden !px-8 !py-4 !text-[1.05rem] lg:inline-flex">
+              <Link href="/pricing/" className="btn-gold-outline !px-8 !py-4 !text-[1.05rem]">
                 Compare fees
                 <ArrowRight size={18} aria-hidden />
               </Link>
             </div>
           </div>
-
-          {/* Four ways in, along the foot of the photograph */}
-          <nav aria-label="Start here" className="mt-auto hidden border-t border-white/25 lg:block">
-            <ul className="flex items-center justify-between gap-6 py-8 text-[1.08rem] text-white">
-              {[
-                { href: "/wills/", label: "Make a will or trust", Icon: BookOpen },
-                { href: "/real-estate-law/", label: "Buy, sell or transfer", Icon: House },
-                { href: "/tools/meeting-planner/", label: "Prepare my questions", Icon: ListChecks },
-              ].map(({ href, label, Icon }) => (
-                <li key={href}>
-                  <Link href={href} className="group flex items-center gap-3 text-white no-underline">
-                    <Icon size={24} strokeWidth={1.5} aria-hidden className="text-white/85" />
-                    <span className="border-b border-transparent transition-colors group-hover:border-gold-300">{label}</span>
-                    <ArrowUpRight size={16} aria-hidden className="text-white/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <a href={`tel:${SITE.phones.broward.tel}`} className="flex items-center gap-3 font-semibold text-white no-underline hover:text-gold-300">
-                  <Phone size={22} strokeWidth={1.5} aria-hidden />
-                  {SITE.phones.broward.display}
-                </a>
-              </li>
-            </ul>
-          </nav>
         </div>
       </section>
+
+      {/* Four ways in, directly under the slider so its indicators stay clear */}
+      <nav aria-label="Start here" className="bg-navy-950 text-white">
+        <ul className="container-site grid grid-cols-2 gap-x-6 gap-y-4 py-6 text-[1.02rem] lg:flex lg:items-center lg:justify-between lg:py-7 lg:text-[1.08rem]">
+          {[
+            { href: "/wills/", label: "Make a will or trust", Icon: BookOpen },
+            { href: "/real-estate-law/", label: "Buy, sell or transfer", Icon: House },
+            { href: "/tools/meeting-planner/", label: "Prepare my questions", Icon: ListChecks },
+          ].map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href} className="group flex items-center gap-3 text-white no-underline">
+                <Icon size={22} strokeWidth={1.5} aria-hidden className="shrink-0 text-white/85" />
+                <span className="border-b border-transparent transition-colors group-hover:border-gold-300">{label}</span>
+                <ArrowUpRight size={16} aria-hidden className="hidden text-white/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 sm:block" />
+              </Link>
+            </li>
+          ))}
+          <li>
+            <a href={`tel:${SITE.phones.broward.tel}`} className="flex items-center gap-3 font-semibold text-white no-underline hover:text-gold-300">
+              <Phone size={21} strokeWidth={1.5} aria-hidden className="shrink-0" />
+              {SITE.phones.broward.display}
+            </a>
+          </li>
+        </ul>
+      </nav>
 
       {/* ── Find your path ──────────────────────────────────────────────── */}
       <section className="page-warm py-16 sm:py-20 lg:py-24" aria-labelledby="paths">
@@ -316,8 +294,8 @@ export default function HomePage() {
         <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="overflow-hidden rounded-4xl shadow-card">
             <Photo
-              name="family-4"
-              alt="A couple reading a document together at a table by the water"
+              name="family-jewish-consultation"
+              alt="Family signing estate plan at Muroff, Milestone & Milestone"
               sizes="(min-width: 1024px) 40rem, 100vw"
               className="aspect-[4/3] h-full w-full object-cover"
             />

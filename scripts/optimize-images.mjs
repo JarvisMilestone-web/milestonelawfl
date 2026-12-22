@@ -9,9 +9,8 @@ const SRC = "design/photos";
 const OUT = "public/images/opt";
 const WIDTHS = [640, 960, 1448];
 
-// The two staged scenes that show a suited adviser beside the firm's name are
-// left out on purpose: a visitor could take him for one of the firm's lawyers.
-const USE = ["family-1", "family-2", "family-4", "family-5", "family-7", "family-8"];
+// Every photograph the site uses. The owner chose these and wants them kept.
+const USE = ["family-1", "family-2", "family-4", "family-5", "family-6", "family-7", "family-8", "family-jewish-consultation"];
 
 await mkdir(OUT, { recursive: true });
 const files = (await readdir(SRC)).filter((f) => f.endsWith(".png") && USE.includes(path.parse(f).name));

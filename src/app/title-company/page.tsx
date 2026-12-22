@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Calculator, FileSearch, Globe, KeyRound, Landmark, Map, PhoneCall, ScrollText, ShieldCheck } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
+import Photo from "@/components/Photo";
 import { JsonLd, PageHero, RowFact, RowLink } from "@/components/ui";
 import { SITE, SITE_URL } from "@/lib/site";
 
@@ -79,7 +80,16 @@ export default function TitleCompanyPage() {
             </a>
           </div>
 
-          <div className="panel panel-pad self-start">
+          <div className="space-y-6 self-start">
+            <div className="overflow-hidden rounded-4xl shadow-card">
+              <Photo
+                name="family-8"
+                alt="Multigenerational family at home in South Florida"
+                sizes="(min-width: 1024px) 34rem, 100vw"
+                className="aspect-[4/3] h-full w-full object-cover"
+              />
+            </div>
+            <div className="panel panel-pad">
             <h3 className="title-lg">When a closing needs legal work</h3>
             <div className="prose-site mt-4">
               <p>
@@ -96,6 +106,7 @@ export default function TitleCompanyPage() {
               <Link href="/milestone-complete/" className="link-quiet">
                 The Milestone Complete
               </Link>
+            </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,14 @@
 const WIDTHS = [640, 960, 1448] as const;
 
-export type PhotoName = "family-1" | "family-2" | "family-4" | "family-5" | "family-7" | "family-8";
+export type PhotoName =
+  | "family-1"
+  | "family-2"
+  | "family-4"
+  | "family-5"
+  | "family-6"
+  | "family-7"
+  | "family-8"
+  | "family-jewish-consultation";
 
 /**
  * One of the site photographs, served as AVIF with a WebP fallback in three

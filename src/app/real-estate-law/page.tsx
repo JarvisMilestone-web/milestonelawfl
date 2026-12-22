@@ -115,8 +115,8 @@ export default function RealEstateLawPage() {
         <div className="container-site grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="overflow-hidden rounded-4xl shadow-card">
             <Photo
-              name="family-7"
-              alt="A family gathered together on a sofa at home"
+              name="family-6"
+              alt="Family completing real estate closing with South Florida attorneys"
               sizes="(min-width: 1024px) 40rem, 100vw"
               className="aspect-[4/3] h-full w-full object-cover"
             />

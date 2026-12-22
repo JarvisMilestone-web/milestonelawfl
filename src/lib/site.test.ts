@@ -230,8 +230,25 @@ describe("what the site says", () => {
     expect(QUESTIONS.some((x) => /spanish/i.test(x.a))).toBe(false);
   });
 
-  it("keeps the two suited-adviser photographs off the site", () => {
-    const used = pages.filter(([, text]) => /family-6|family-jewish-consultation/.test(text)).map(([file]) => file);
-    expect(used).toEqual([]);
+  it("keeps the homepage slider as the owner set it: the same four pictures, order and timing", () => {
+    const slider = readFileSync("src/components/HeroSlider.tsx", "utf8");
+    const slides = Array.from(slider.matchAll(/src: "\/images\/opt\/([a-z0-9-]+)-1448\.webp"/g)).map((m) => m[1]);
+    expect(slides).toEqual(["family-4", "family-jewish-consultation", "family-1", "family-7"]);
+    // A new slide every 5.5 seconds, crossfading over 1.8 seconds, with indicators to choose one.
+    expect(slider).toContain("}, 5500);");
+    expect(slider).toContain("opacity 1800ms ease-in-out");
+    expect(slider).toContain('aria-label={`Slide ${i + 1}`}');
+    const home = readFileSync("src/app/page.tsx", "utf8");
+    expect(home).toContain("<HeroSlider />");
+    expect(home).toContain('name="family-jewish-consultation"');
+  });
+
+  it("shows each page the photograph it had before the redesign", () => {
+    const photo = (file: string) => readFileSync(file, "utf8").match(/name="(family-[a-z0-9-]+)"/)?.[1];
+    expect(photo("src/app/wills/page.tsx")).toBe("family-5");
+    expect(photo("src/app/trusts/page.tsx")).toBe("family-2");
+    expect(photo("src/app/real-estate-law/page.tsx")).toBe("family-6");
+    expect(photo("src/app/milestone-complete/page.tsx")).toBe("family-1");
+    expect(photo("src/app/title-company/page.tsx")).toBe("family-8");
   });
 });
