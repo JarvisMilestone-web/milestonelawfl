@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CHECKLIST,
@@ -7,8 +8,10 @@ import {
   MATTERS,
   checklistFor,
   factsFor,
+  matterForTopic,
   parseSaved,
   progress,
+  readyHref,
   stageLabel,
 } from "./checklist";
 import type { FactId, MatterId, StageId } from "./checklist";
@@ -156,5 +159,19 @@ describe("where the list is linked", () => {
     const menu = NAV.flatMap((n) => ("items" in n && n.items ? n.items : [])).map((i) => i.href);
     expect(menu).toContain("/tools/what-to-bring/");
     expect(SEARCH_INDEX.some((e) => e.href === "/tools/what-to-bring/")).toBe(true);
+  });
+
+  it("opens on the right subject from a booking topic, and plainly when the topic does not say", () => {
+    expect(readyHref("wills-trusts")).toBe("/tools/what-to-bring/?for=will");
+    expect(readyHref("deed-review")).toBe("/tools/what-to-bring/?for=deed");
+    expect(readyHref("real-estate")).toBe("/tools/what-to-bring/?for=closing");
+    for (const topic of ["help-me-choose", "", null, undefined, "nonsense"]) expect(readyHref(topic)).toBe("/tools/what-to-bring/");
+    expect(matterForTopic("help-me-choose")).toBeNull();
+  });
+
+  it("is offered once a call is booked, with the subject only when this visit chose it", () => {
+    const flow = readFileSync("src/app/schedule/BookingFlow.tsx", "utf8");
+    expect(flow).toContain("readyHref(topicKnown ? topic : null)");
+    expect(flow).toContain("if (!moving) setTopicKnown(true);");
   });
 });

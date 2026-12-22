@@ -424,6 +424,19 @@ export const isFact = (v: unknown): v is FactId => typeof v === "string" && (FAC
 
 export const matterOf = (id: MatterId): Matter => MATTERS.find((m) => m.id === id) as Matter;
 
+/** The list that fits a booking topic, or null when the topic does not say ("help me choose"). */
+export function matterForTopic(topic: string): MatterId | null {
+  const found = MATTERS.find((m) => m.topic === topic);
+  // Two subjects share the estate-planning topic; a will is the broader list of the two.
+  return found ? (found.topic === "wills-trusts" ? "will" : found.id) : null;
+}
+
+/** The address of the list, opened on the right subject when the subject is known. */
+export function readyHref(topic?: string | null): string {
+  const matter = topic ? matterForTopic(topic) : null;
+  return matter ? `/tools/what-to-bring/?for=${matter}` : "/tools/what-to-bring/";
+}
+
 /** The things a visitor can tick for this kind of call. */
 export const factsFor = (matter: MatterId): Fact[] => FACTS.filter((f) => f.matters.includes(matter));
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Phone } from "lucide-react";
+import { readyHref } from "@/lib/checklist";
 import { LANGUAGES } from "@/lib/site";
 
 /**
@@ -98,6 +99,8 @@ export default function BookingFlow() {
   const [avail, setAvail] = useState<Availability | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [topic, setTopic] = useState<string>("wills-trusts");
+  // True once the visitor has booked in this visit. A booking opened from an emailed link does not say its topic.
+  const [topicKnown, setTopicKnown] = useState(false);
   const [language, setLanguage] = useState<string>("en");
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
@@ -316,6 +319,7 @@ export default function BookingFlow() {
         /* ignore */
       }
       setBooking(next);
+      if (!moving) setTopicKnown(true);
       setHold(null);
       setStart(null);
       setEditing(false);
@@ -794,6 +798,7 @@ export default function BookingFlow() {
                     <button type="button" className="btn-navy" onClick={() => { setEditing(true); setStart(null); go("time"); }}>Reschedule</button>
                     <button type="button" className="btn-ghost !border-danger-600/40 !text-danger-600" onClick={() => { opKey.current = newKey(); go("cancel"); }}>Cancel appointment</button>
                     <a href="/tools/meeting-planner/" className={`${linkButton} ml-2`}>Prepare questions</a>
+                    <a href={readyHref(topicKnown ? topic : null)} className={`${linkButton} ml-2`}>What to have ready</a>
                   </div>
                 </>
               )}
