@@ -351,26 +351,27 @@ begin
     r := r || jsonb_build_object('t','53-59 time off the calendar (0009) is not applied to this database: not run','pass', null);
   else
     res := sched_desk_block(rid, u - interval '1 hour', u + interval '1 hour', 'Court', 'staff@example.com');
-    select count(*) into n from sched_allocations where kind = 'block';
+    select count(*) into n from sched_allocations where kind = 'block' and resource_id = rid;
     r := r || jsonb_build_object('t','53 blocking time over a booked call is refused and names the call','pass',
       not (res->>'ok')::boolean and res->>'reason' = 'has-booking' and res->'refs' ? refd and n = 0);
 
-    res := sched_desk_block(rid, u + interval '1 day', u + interval '1 day 2 hours', '  Court hearing  ', 'staff@example.com');
+    -- The rest stays on the booked call's own day, so no case depends on how far ahead a hold may be placed.
+    res := sched_desk_block(rid, u + interval '2 hours', u + interval '4 hours', '  Court hearing  ', 'staff@example.com');
     bid := (res->>'id')::uuid;
-    hb := sched_place_hold('initial-call', u + interval '1 day', 'd2');
+    hb := sched_place_hold('initial-call', u + interval '2 hours', 'd2');
     jb := sched_desk_overview(30);
     select e into res2 from jsonb_array_elements(jb->'blocks') e where e->>'id' = bid::text;
     r := r || jsonb_build_object('t','54 blocked time is listed and that line is no longer offered','pass',
       (res->>'ok')::boolean and (hb->>'ok')::boolean and hb->>'resource_id' <> rid
-      and res2->>'resource_id' = rid and res2->>'note' = 'Court hearing' and (res2->>'from')::timestamptz = u + interval '1 day');
+      and res2->>'resource_id' = rid and res2->>'note' = 'Court hearing' and (res2->>'from')::timestamptz = u + interval '2 hours');
 
-    hb := sched_place_hold('initial-call', u + interval '2 days', 'd3');
-    res := sched_desk_block(hb->>'resource_id', u + interval '2 days', u + interval '2 days 1 hour', null, 'staff@example.com');
+    hb := sched_place_hold('initial-call', u + interval '5 hours', 'd3');
+    res := sched_desk_block(hb->>'resource_id', u + interval '5 hours', u + interval '6 hours', null, 'staff@example.com');
     r := r || jsonb_build_object('t','55 blocking time someone is in the middle of booking is refused','pass',
       (hb->>'ok')::boolean and not (res->>'ok')::boolean and res->>'reason' = 'held');
 
-    res := sched_desk_block(rid, u + interval '3 days', u + interval '3 days', null, 'staff@example.com');
-    res2 := sched_desk_block('no-such-line', u + interval '3 days', u + interval '3 days 1 hour', null, 'staff@example.com');
+    res := sched_desk_block(rid, u + interval '7 hours', u + interval '7 hours', null, 'staff@example.com');
+    res2 := sched_desk_block('no-such-line', u + interval '7 hours', u + interval '8 hours', null, 'staff@example.com');
     jb := sched_desk_block(rid, now() - interval '3 hours', now() - interval '1 hour', null, 'staff@example.com');
     r := r || jsonb_build_object('t','56 an empty, past or misaddressed block is refused','pass',
       res->>'reason' = 'invalid' and res2->>'reason' = 'not-found' and jb->>'reason' = 'invalid');
@@ -378,7 +379,7 @@ begin
     res := sched_desk_unblock(bid, 'staff@example.com');
     res2 := sched_desk_unblock(bid, 'staff@example.com');
     select count(*) into n from sched_audit where action in ('blocked', 'unblocked') and detail->>'id' = bid::text;
-    hb := sched_place_hold('initial-call', u + interval '1 day 1 hour', 'd4');
+    hb := sched_place_hold('initial-call', u + interval '3 hours', 'd4');
     r := r || jsonb_build_object('t','57 removing a block gives the time back, once, and both steps are recorded','pass',
       (res->>'ok')::boolean and res2->>'reason' = 'not-found' and n = 2 and (hb->>'ok')::boolean and hb->>'resource_id' = rid);
 

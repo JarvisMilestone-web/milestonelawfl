@@ -1,10 +1,9 @@
 -- Milestone Scheduler · release one · the staff desk: time off the calendar
 --
--- STATUS: NOT YET APPLIED to "milestonelaw-prod". The database asks a person to
--- approve this file because its functions contain delete statements (to give
--- blocked time back and to reopen a date). Apply it together with the keys.
--- Until then the desk shows the day and works the callback queue, and its
--- block and closure forms answer that the action could not be done.
+-- Applied to "milestonelaw-prod" on 2026-12-22, after the owner approved it on
+-- screen: the database asks a person to confirm this file because its functions
+-- contain delete statements (to give blocked time back and to reopen a date).
+-- It is a separate file from 0008 for that reason.
 --
 -- Rules
 --   * Only the service role can call these, for a signed-in member of staff,

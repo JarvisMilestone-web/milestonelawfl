@@ -71,7 +71,7 @@ function DesktopMenu({ group, pathname }: { group: NavGroup; pathname: string })
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[0.97rem] font-medium transition-colors hover:bg-navy-900/5 ${
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.97rem] font-medium transition-colors hover:bg-navy-900/5 ${
           current ? "text-gold-700" : "text-ink-900"
         }`}
       >
@@ -220,7 +220,8 @@ export default function Header() {
         <div className="container-site flex h-[4.6rem] items-center justify-between gap-6 lg:h-[5.4rem]">
           <Wordmark />
 
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+          {/* The full menu needs about 1,100 pixels. Narrower screens get the menu button, so nothing wraps or is cut off. */}
+          <nav className="hidden items-center gap-1 xl:flex" aria-label="Main">
             {NAV.map((group) =>
               group.items ? (
                 <DesktopMenu key={group.label} group={group} pathname={pathname} />
@@ -229,7 +230,7 @@ export default function Header() {
                   key={group.label}
                   href={group.href ?? "/"}
                   aria-current={group.href === pathname ? "page" : undefined}
-                  className={`rounded-full px-3.5 py-2 text-[0.97rem] font-medium no-underline transition-colors hover:bg-navy-900/5 ${
+                  className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[0.97rem] font-medium no-underline transition-colors hover:bg-navy-900/5 ${
                     group.href === pathname ? "text-gold-700" : "text-ink-900"
                   }`}
                 >
@@ -248,9 +249,9 @@ export default function Header() {
               className="flex h-11 items-center gap-2 rounded-full px-3 text-ink-900 transition-colors hover:bg-navy-900/5"
             >
               <Search size={20} aria-hidden />
-              <span className="kbd hidden xl:inline-flex">Ctrl K</span>
+              <span className="kbd hidden whitespace-nowrap min-[1440px]:inline-flex">Ctrl K</span>
             </button>
-            <Link href="/schedule/" className="btn-gold btn-sm hidden !py-3 lg:inline-flex">
+            <Link href="/schedule/" className="btn-gold btn-sm hidden whitespace-nowrap !py-3 lg:inline-flex">
               Book a free call
             </Link>
             <button
@@ -259,7 +260,7 @@ export default function Header() {
               onClick={() => setMenuOpen(true)}
               aria-label="Open the menu"
               aria-expanded={menuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-navy-900 transition-colors hover:bg-navy-900/5 lg:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-navy-900 transition-colors hover:bg-navy-900/5 xl:hidden"
             >
               <Menu size={26} aria-hidden />
             </button>
@@ -269,7 +270,7 @@ export default function Header() {
 
       {/* Phone menu */}
       {menuOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[900] overflow-y-auto bg-ivory-50 animate-fade lg:hidden">
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[900] overflow-y-auto bg-ivory-50 animate-fade xl:hidden">
           <div className="container-site flex h-[4.6rem] items-center justify-between">
             <Wordmark onNavigate={() => setMenuOpen(false)} />
             <button

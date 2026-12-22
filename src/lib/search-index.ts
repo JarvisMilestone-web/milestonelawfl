@@ -30,6 +30,7 @@ const pages: SearchEntry[] = [
   { id: "complete", group: "Pages", title: "The Milestone Complete", sub: "A closing and an estate plan, engaged separately", href: "/milestone-complete/", keywords: "closing estate plan trusteeclear package home buyer" },
   { id: "title", group: "Pages", title: "Milestone Title", sub: "Title and settlement, a separate company", href: "/title-company/", keywords: "title insurance escrow settlement closing agent search" },
   { id: "attorneys", group: "Pages", title: "Attorneys", sub: "Who will answer your call", href: "/attorneys/", keywords: "lawyer neil milestone jan muroff milestone team staff bar number" },
+  { id: "portal", group: "Pages", title: "Client portal preview", sub: "A sample matter with fictional people", href: "/portal/", keywords: "portal login sign in client account documents upload matter status engagement letter" },
   { id: "faq", group: "Pages", title: "Common questions", sub: "Plain answers before you call", href: "/faq/", keywords: "faq questions answers help" },
   { id: "contact", group: "Pages", title: "Contact and directions", sub: `${SITE.street}, ${SITE.city}`, href: "/contact/", keywords: "address map office directions email hours location" },
   { id: "realtor", group: "Pages", title: "Realtor legal plan", sub: "For agents and brokers", href: "/realtor-plan/", keywords: "realtor agent broker subscription partner contract review" },

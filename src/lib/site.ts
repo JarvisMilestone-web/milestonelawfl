@@ -101,4 +101,5 @@ export const NAV: NavGroup[] = [
       { href: "/tools/", title: "All tools", sub: "Everything runs in your browser" },
     ],
   },
+  { label: "Portal", href: "/portal/" },
 ];
