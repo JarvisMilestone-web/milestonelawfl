@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronRight, FileCheck2, House, Network } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, FileCheck2, House, Layers, Network } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAgenda } from "@/lib/agenda";
-import { HOME_LAYERS } from "@/lib/planner";
+import { HOME_LAYERS, exploreLabel, layerDepth } from "@/lib/planner";
 
 /**
  * "Does your home fit your plan?": a sample home drawn in four layers.
@@ -28,7 +28,6 @@ const plate = (z: number): V[] => [
   [LOT.w, LOT.d, z],
   [0, LOT.d, z],
 ];
-const DEPTH = [0, -1.15, -2.3, -3.45];
 
 interface Box {
   x: [number, number];
@@ -94,10 +93,20 @@ function Palm({ at }: { at: [number, number] }) {
 
 const ICONS: LucideIcon[] = [House, Network, FileCheck2, CalendarDays];
 
-function Drawing({ active }: { active: number }) {
-  const corner = P([LOT.w, 0, DEPTH[active]]).split(",").map(Number);
+/** Layers move by sliding, so stacking and spreading them is one smooth motion. */
+const slide = "transition-all duration-700 ease-out motion-reduce:transition-none";
+
+function Drawing({ active, stacked }: { active: number; stacked: boolean }) {
+  const corner = P([LOT.w, 0, 0]).split(",").map(Number);
+  // A layer drawn at the house's own level, then slid down by its depth.
+  const drop = (i: number) => ({ transform: `translateY(${(layerDepth(i, stacked) * S).toFixed(1)}px)` });
   return (
-    <svg viewBox="-262 -112 560 512" role="img" aria-label={`A sample home drawn in four stacked layers. Layer ${HOME_LAYERS[active].n}, ${HOME_LAYERS[active].name}, is highlighted.`} className="h-auto w-full">
+    <svg
+      viewBox="-262 -112 560 512"
+      role="img"
+      aria-label={`A sample home drawn in four layers, ${stacked ? "stacked together" : "spread apart"}. Layer ${HOME_LAYERS[active].n}, ${HOME_LAYERS[active].name}, is highlighted.`}
+      className="h-auto w-full"
+    >
       <defs>
         <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="5" result="b" />
@@ -122,27 +131,39 @@ function Drawing({ active }: { active: number }) {
         return (
           <polygon
             key={i}
-            points={poly(plate(DEPTH[i]))}
+            points={poly(plate(0))}
+            className={slide}
             fill={on ? "rgba(227,197,106,0.16)" : i === 0 ? "rgba(18,48,73,0.85)" : "rgba(95,191,178,0.04)"}
             stroke={on ? "#e3c56a" : "rgba(143,214,203,0.75)"}
             strokeWidth={on ? 3 : 1.3}
             strokeLinejoin="round"
             filter={on ? "url(#glow)" : undefined}
-            style={{ transition: "stroke 260ms ease, fill 260ms ease, stroke-width 260ms ease" }}
+            style={drop(i)}
           />
         );
       })}
 
       {/* Layer numbers down the right edge */}
-      {DEPTH.map((z, i) => {
-        const [x, y] = P([LOT.w, 0, z]).split(",").map(Number);
+      {HOME_LAYERS.map((l, i) => {
         return (
-          <text key={i} x={x + 14} y={y + 5} fontSize="13" fontFamily="var(--font-inter), sans-serif" fontWeight="700" letterSpacing="1.5" fill={i === active ? "#e3c56a" : "rgba(143,214,203,0.6)"}>
+          <text
+            key={l.id}
+            x={corner[0] + 14}
+            y={corner[1] + 5}
+            fontSize="13"
+            fontFamily="var(--font-inter), sans-serif"
+            fontWeight="700"
+            letterSpacing="1.5"
+            fill={i === active ? "#e3c56a" : "rgba(143,214,203,0.6)"}
+            className={slide}
+            // Stacked, the four numbers would sit on top of each other: only the chosen one shows.
+            style={{ ...drop(i), opacity: stacked && i !== active ? 0 : 1 }}
+          >
             {HOME_LAYERS[i].n}
           </text>
         );
       })}
-      <circle cx={corner[0]} cy={corner[1]} r="4.5" fill="#e3c56a" />
+      <circle cx={corner[0]} cy={corner[1]} r="4.5" fill="#e3c56a" className={slide} style={drop(active)} />
 
       {/* Pool and terrace */}
       <polygon points={poly([[0.8, 4.9, 0.02], [3.4, 4.9, 0.02], [3.4, 6.3, 0.02], [0.8, 6.3, 0.02]])} fill="rgba(63,160,176,0.55)" stroke="#8fd6cb" strokeWidth="1" />
@@ -181,6 +202,8 @@ export default function HomeLayers() {
   const agenda = useAgenda();
   const [active, setActive] = useState(0);
   const [textView, setTextView] = useState(false);
+  const [stacked, setStacked] = useState(false);
+  const next = (active + 1) % HOME_LAYERS.length;
   const layer = HOME_LAYERS[active];
   const saved = agenda.has(layer.id);
 
@@ -243,7 +266,7 @@ export default function HomeLayers() {
             </dl>
           ) : (
             <div className="mx-auto max-w-[34rem] lg:max-w-none">
-              <Drawing active={active} />
+              <Drawing active={active} stacked={stacked} />
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
@@ -255,6 +278,18 @@ export default function HomeLayers() {
             <button type="button" className="link-quiet" aria-pressed={textView} onClick={() => setTextView((v) => !v)}>
               {textView ? "Show the drawing" : "Text view"}
             </button>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" className="btn-gold btn-sm" onClick={() => setActive(next)}>
+              {exploreLabel(next)}
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            {!textView && (
+              <button type="button" className="btn-gold-outline btn-sm" aria-pressed={stacked} onClick={() => setStacked((v) => !v)}>
+                {stacked ? "Spread layers" : "Stack layers"}
+                <Layers size={16} aria-hidden />
+              </button>
+            )}
           </div>
         </div>
       </div>

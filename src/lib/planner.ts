@@ -89,3 +89,21 @@ export const HOME_LAYERS: readonly HomeLayer[] = [
     missing: "A date for the next review.",
   },
 ];
+
+/**
+ * How far below the house each layer is drawn, in drawing units. Spread apart,
+ * each layer can be read on its own; stacked, they sit together as one home
+ * with one set of papers behind it. The order never changes.
+ */
+export const LAYER_DEPTHS: readonly number[] = [0, 1.15, 2.3, 3.45];
+export const STACKED_SHARE = 0.16;
+
+export function layerDepth(index: number, stacked: boolean): number {
+  return (LAYER_DEPTHS[index] ?? 0) * (stacked ? STACKED_SHARE : 1);
+}
+
+/** The words on the button that moves to the next layer. */
+export function exploreLabel(nextIndex: number): string {
+  const name = HOME_LAYERS[nextIndex % HOME_LAYERS.length].name.toLowerCase();
+  return name === "aftercare" ? "Explore aftercare" : `Explore the ${name}`;
+}
