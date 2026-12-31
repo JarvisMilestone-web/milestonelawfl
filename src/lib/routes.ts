@@ -9,10 +9,11 @@ import { REVIEWED_PAGE_LANGUAGES } from "./scheduler/config";
 /**
  * Pages that exist but are not for search engines: left out of the sitemap
  * and llms.txt and closed to crawlers. The staff desk is linked from nowhere,
- * and its planning page (the marketing model) only from the desk itself;
- * the portal's sample matter is reached only from the portal preview page.
+ * and its other screens (intake review, approvals, insights and the marketing
+ * model) only from the desk itself; the portal's sample matter is reached
+ * only from the portal preview page.
  */
-const ALWAYS_PRIVATE: readonly string[] = ["/desk/", "/desk/model/", "/portal/sample/"];
+const ALWAYS_PRIVATE: readonly string[] = ["/desk/", "/desk/approvals/", "/desk/insights/", "/desk/intake/", "/desk/model/", "/portal/sample/"];
 
 export interface PublicRoute {
   path: string;

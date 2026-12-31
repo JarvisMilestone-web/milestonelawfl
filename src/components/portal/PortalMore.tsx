@@ -23,7 +23,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Photo from "@/components/Photo";
 import AssetArt from "@/components/portal/AssetArt";
-import { BADGE_BESIDE, BADGE_UNDER, CardTitle, Dialog, Row, Steps, Title, card, cardNavy, grid } from "@/components/portal/PortalViews";
+import { BADGE_BESIDE, BADGE_UNDER, CardTitle, Dialog, Fold, Row, Steps, Title, card, cardNavy, grid } from "@/components/portal/PortalViews";
 import type { ViewProps } from "@/components/portal/PortalViews";
 import { Eyebrow } from "@/components/ui";
 import {
@@ -55,25 +55,6 @@ import { SITE } from "@/lib/site";
  * Like the first screens they run on the one sample matter, have no field to
  * type in and send nothing anywhere.
  */
-
-/** A row that opens to say more. */
-function Fold({ icon: Icon, title, sub, children, open, onToggle }: { icon: LucideIcon; title: string; sub: string; children: ReactNode; open: boolean; onToggle: () => void }) {
-  return (
-    <div className="border-t border-navy-900/10 first:border-t-0">
-      <button type="button" className="row w-full !py-4 text-left" aria-expanded={open} onClick={onToggle}>
-        <span aria-hidden className="tile">
-          <Icon size={20} strokeWidth={1.7} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="row-title">{title}</span>
-          <span className="row-sub">{sub}</span>
-        </span>
-        <ChevronRight size={18} aria-hidden className={`shrink-0 text-ink-400 transition-transform ${open ? "rotate-90" : ""}`} />
-      </button>
-      {open && <div className="rise pb-4 pl-[4.25rem] pr-2 text-[0.97rem] leading-relaxed text-ink-700">{children}</div>}
-    </div>
-  );
-}
 
 /** The mark that a button in this preview stands in for someone else's work. */
 function SampleNote({ children, dark = false }: { children: ReactNode; dark?: boolean }) {

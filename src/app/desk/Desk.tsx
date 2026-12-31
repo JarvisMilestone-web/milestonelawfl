@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, CircleAlert, CircleCheck, LogOut, Phone, PhoneCall, RefreshCw, ShieldCheck } from "lucide-react";
 import DayGrid from "@/app/desk/DayGrid";
 import type { DeskAppointment, DeskBlock, DeskCalendar, DeskCallback, DeskClosure, DeskFailedNotice, DeskResource } from "@/lib/scheduler/desk-types";
+import { DESK_MENU } from "@/lib/practice-desk";
 import { dateKey, localToUtc } from "@/lib/scheduler/time";
 
 /**
@@ -246,6 +247,19 @@ export default function Desk() {
             {notice}
           </p>
         </div>
+
+        {/* The desk's other screens hold no client's details, so they open without signing in. */}
+        <nav aria-label="Working screens" className="mt-8 max-w-xl">
+          <p className="eyebrow">Working screens</p>
+          <p className="mt-2 text-[0.97rem] leading-relaxed text-white/65">These hold sample figures or the website&apos;s own settings, and no client&apos;s details.</p>
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {DESK_MENU.filter((m) => m.id !== "today").map((m) => (
+              <a key={m.id} href={m.href} className={`${smallButton} no-underline`}>
+                {m.label}
+              </a>
+            ))}
+          </div>
+        </nav>
       </div>
     );
   }
@@ -282,9 +296,11 @@ export default function Desk() {
             <ShieldCheck size={16} aria-hidden className="text-teal-300" />
             {data.staff}
           </span>
-          <a href="/desk/model/" className={`${smallButton} no-underline`}>
-            Marketing model
-          </a>
+          {DESK_MENU.filter((m) => m.id !== "today").map((m) => (
+            <a key={m.id} href={m.href} className={`${smallButton} no-underline`}>
+              {m.label}
+            </a>
+          ))}
           <button type="button" className={smallButton} onClick={() => void load()} disabled={busy}>
             <RefreshCw size={14} aria-hidden className="mr-1.5 inline" />
             Refresh

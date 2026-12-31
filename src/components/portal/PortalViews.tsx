@@ -166,6 +166,25 @@ export function Steps({ lines, dark }: { lines: { title: string; sub: string; st
   );
 }
 
+/** A row that opens to say more. */
+export function Fold({ icon: Icon, title, sub, children, open, onToggle }: { icon: LucideIcon; title: string; sub: string; children: ReactNode; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="border-t border-navy-900/10 first:border-t-0">
+      <button type="button" className="row w-full !py-4 text-left" aria-expanded={open} onClick={onToggle}>
+        <span aria-hidden className="tile">
+          <Icon size={20} strokeWidth={1.7} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="row-title">{title}</span>
+          <span className="row-sub">{sub}</span>
+        </span>
+        <ChevronRight size={18} aria-hidden className={`shrink-0 text-ink-400 transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && <div className="rise pb-4 pl-[4.25rem] pr-2 text-[0.97rem] leading-relaxed text-ink-700">{children}</div>}
+    </div>
+  );
+}
+
 /** A small dialog that keeps the keyboard inside it and gives focus back when it closes. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
