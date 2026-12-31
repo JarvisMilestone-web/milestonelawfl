@@ -79,6 +79,7 @@ export const NAV: NavGroup[] = [
     label: "Real estate",
     items: [
       { href: "/real-estate-law/", title: "Real estate law", sub: "Contracts, closings and deeds" },
+      { href: "/new-home/", title: "Just bought a home?", sub: "You got the keys. Now check the deed." },
       { href: "/tools/home-layers/", title: "The home in four layers", sub: "Does your home fit your plan?" },
       { href: "/title-company/", title: "Milestone Title", sub: "Title and settlement, a separate company" },
       { href: "/realtor-plan/", title: "Realtor legal plan", sub: "For agents and brokers" },
@@ -97,6 +98,7 @@ export const NAV: NavGroup[] = [
       { href: "/tools/whats-changing/", title: "What's changing?", sub: "Start from a new home, a trust or your family" },
       { href: "/tools/meeting-planner/", title: "Meeting planner", sub: "A will, a trust or both? Build your agenda" },
       { href: "/tools/home-layers/", title: "The home in four layers", sub: "Deed, trust, recording and aftercare" },
+      { href: "/tools/deed-recorded/", title: "Has the deed been recorded?", sub: "A sample file, from signing to proof" },
       { href: "/tools/what-to-bring/", title: "What to have ready", sub: "A list for the first call and for signing day" },
       { href: "/pricing/#builder", title: "Scope builder", sub: "Add up published fees for your own list" },
       { href: "/tools/", title: "All tools", sub: "Everything runs in your browser" },

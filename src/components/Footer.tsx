@@ -16,6 +16,7 @@ const columns: { title: string; links: { href: string; label: string; external?:
     title: "Real estate",
     links: [
       { href: "/real-estate-law/", label: "Real estate law" },
+      { href: "/new-home/", label: "After buying a home" },
       { href: "/title-company/", label: "Milestone Title" },
       { href: "/realtor-plan/", label: "Realtor legal plan" },
       { href: `${SITE.titleSite}/closing-cost-calculator`, label: "Closing cost calculator", external: true },

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Building2, Calculator, FileSearch, KeyRound, Phone } from "lucide-react";
+import { Building2, Calculator, FileSearch, House, KeyRound, Phone } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
 import FeeList from "@/components/FeeList";
 import Photo from "@/components/Photo";
@@ -61,6 +61,7 @@ export default function RealEstateLawPage() {
             <div className="mt-4">
               <RowLink href="/schedule/?topic=real-estate" icon={FileSearch} title="A purchase or sale" sub="Contract, representation or dispute" />
               <RowLink href="#deeds" icon={KeyRound} title="Change an owner" sub="Gift, transfer or deed questions" />
+              <RowLink href="/new-home/" icon={House} title="Just bought a home?" sub="You got the keys. Now check the deed" />
               <RowLink href="/schedule/?topic=real-estate" icon={Building2} title="Commercial property" sub="Diligence or a closing question" />
               <RowLink
                 href={`${SITE.titleSite}/closing-cost-calculator`}

@@ -86,11 +86,19 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(-6px) scale(0.985)" },
           to: { opacity: "1", transform: "translateY(0) scale(1)" },
         },
+        // A dot crossing a line from right to left: one status, sent one way.
+        travel: {
+          "0%": { left: "100%", opacity: "0" },
+          "12%": { opacity: "1" },
+          "88%": { opacity: "1" },
+          "100%": { left: "0%", opacity: "0" },
+        },
       },
       animation: {
         rise: "rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both",
         fade: "fade 240ms ease-out both",
         pop: "pop 160ms cubic-bezier(0.2, 0.7, 0.2, 1) both",
+        travel: "travel 2.6s ease-in-out infinite",
       },
     },
   },

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Languages, Scale } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Languages, Scale } from "lucide-react";
 import CTABanner from "@/components/CTABanner";
 import { JsonLd, PageHero, RowFact } from "@/components/ui";
 import { LANGUAGES_SENTENCE, SITE, SITE_URL } from "@/lib/site";
@@ -11,12 +11,17 @@ export const metadata: Metadata = {
     "Meet the attorneys and staff of Muroff, Milestone & Milestone in Hallandale Beach: Neil Alan Milestone and Jan Muroff Milestone, members of The Florida Bar, serving South Florida since 1980.",
 };
 
+/** A member's public profile on The Florida Bar's own website, by Bar number. */
+const barProfile = (number: string) => `https://www.floridabar.org/mybarprofile/${number}`;
+
 const attorneys = [
   {
     initials: "NM",
     name: "Neil Alan Milestone, Esq.",
     title: "Partner",
+    barNumber: "309966",
     bar: "Florida Bar No. 309966",
+    topic: "real-estate",
     focus: "Real estate law, probate, trusts and real property",
     facts: ["Licensed in Florida since 1980", "Florida State University College of Law"],
     bio: "Neil has worked with South Florida families on estate plans, probate and real estate transactions for more than four decades.",
@@ -25,7 +30,9 @@ const attorneys = [
     initials: "JM",
     name: "Jan Muroff Milestone, Esq.",
     title: "Partner",
+    barNumber: "309958",
     bar: "Florida Bar No. 309958",
+    topic: "wills-trusts",
     focus: "Estate planning and real estate",
     facts: ["More than 40 years in practice"],
     bio: "Jan has advised generations of South Florida families on estate planning and real estate, with a personal approach to each matter.",
@@ -63,7 +70,7 @@ export default function AttorneysPage() {
 
         <div className="container-site grid gap-6 pb-10 lg:grid-cols-2 lg:gap-8">
           {attorneys.map((a) => (
-            <article key={a.initials} className="panel panel-pad" aria-labelledby={`att-${a.initials}`}>
+            <article key={a.initials} className="panel panel-pad flex flex-col" aria-labelledby={`att-${a.initials}`}>
               <div className="flex items-start gap-5">
                 <span aria-hidden className="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-full bg-gold-100 font-serif text-[1.7rem] text-navy-900">
                   {a.initials}
@@ -88,9 +95,35 @@ export default function AttorneysPage() {
                   </li>
                 ))}
               </ul>
+              {/* Pushed to the foot of the card, so the two cards' buttons line up whatever sits above them. */}
+              <div className="mt-auto flex flex-col gap-3 pt-7 sm:flex-row sm:flex-wrap">
+                <a
+                  href={barProfile(a.barNumber)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost btn-sm"
+                  aria-label={`View the Florida Bar profile of ${a.name.replace(", Esq.", "")} (opens floridabar.org in a new tab)`}
+                >
+                  View Bar profile
+                  <ArrowUpRight size={16} aria-hidden />
+                </a>
+                <Link href={`/schedule/?topic=${a.topic}`} className="btn-navy btn-sm">
+                  Book a call
+                  <ArrowRight size={16} aria-hidden />
+                </Link>
+              </div>
             </article>
           ))}
         </div>
+
+        <p className="container-site -mt-4 pb-10 text-[0.97rem] leading-relaxed text-ink-500">
+          A Bar profile opens on The Florida Bar&apos;s own website. A booked call is with one of the firm&apos;s
+          attorneys; to ask for one by name, phone the office on{" "}
+          <a href={`tel:${SITE.phones.broward.tel}`} className="link-quiet">
+            {SITE.phones.broward.display}
+          </a>
+          .
+        </p>
 
         <div className="container-site grid gap-6 pb-16 lg:grid-cols-2 lg:gap-8 lg:pb-24">
           <section className="panel panel-pad" aria-labelledby="staff">
@@ -155,6 +188,7 @@ export default function AttorneysPage() {
             worksFor: { "@id": `${SITE_URL}/#firm` },
             knowsAbout: a.focus,
             url: `${SITE_URL}/attorneys/`,
+            sameAs: [barProfile(a.barNumber)],
           })),
         }}
       />
