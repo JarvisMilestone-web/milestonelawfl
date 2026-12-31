@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, CircleAlert, CircleCheck, LogOut, Phone, PhoneCall, RefreshCw, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import DayGrid from "@/app/desk/DayGrid";
-import type { DeskAppointment, DeskBlock, DeskCalendar, DeskCallback, DeskClosure, DeskFailedNotice, DeskResource } from "@/lib/scheduler/desk-types";
+import type { CallOutcome, DeskAppointment, DeskBlock, DeskCalendar, DeskCallback, DeskClosure, DeskFailedNotice, DeskPastCall, DeskResource } from "@/lib/scheduler/desk-types";
 import { DESK_MENU } from "@/lib/practice-desk";
 import { dateKey, localToUtc } from "@/lib/scheduler/time";
 
@@ -63,6 +64,13 @@ const field = "w-full rounded-xl border border-white/20 bg-white/[0.06] px-3.5 p
 const smallButton = "rounded-full border border-white/25 px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:border-white/70 disabled:opacity-40";
 const card = "rounded-3xl border border-white/12 bg-white/[0.045] p-6 sm:p-7";
 
+/** What staff see on a call once it is marked. */
+const OUTCOME: Record<CallOutcome, { label: string; tone: string }> = {
+  held: { label: "Held", tone: "bg-teal-300/15 text-teal-300" },
+  engaged: { label: "Engaged", tone: "bg-gold-300/20 text-gold-200" },
+  missed: { label: "Missed", tone: "bg-white/10 text-white/75" },
+};
+
 export default function Desk() {
   const [view, setView] = useState<View>("checking");
   const [demo, setDemo] = useState(false);
@@ -70,6 +78,8 @@ export default function Desk() {
   const [demoLink, setDemoLink] = useState("");
   const [notice, setNotice] = useState("");
   const [data, setData] = useState<Overview | null>(null);
+  /** Calls whose time has passed. Null while the database cannot list them (before its outcome functions are in place). */
+  const [past, setPast] = useState<DeskPastCall[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadedAt, setLoadedAt] = useState(0);
   const [block, setBlock] = useState({ resourceId: "", date: "", from: "09:00", to: "17:00", note: "" });
@@ -77,7 +87,8 @@ export default function Desk() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   const load = useCallback(async () => {
-    const result = await api("overview");
+    const [result, earlier] = await Promise.all([api("overview"), api("past")]);
+    setPast(earlier.ok && Array.isArray(earlier.data.calls) ? (earlier.data.calls as DeskPastCall[]) : null);
     if (result.ok) {
       setData(result.data as unknown as Overview);
       setLoadedAt(Date.now());
@@ -159,6 +170,14 @@ export default function Desk() {
     await load();
     return result.ok;
   }
+
+  /** Why a mark was refused, in words staff can act on. */
+  const outcomeClash = (_refs: string[], reason: string) =>
+    reason === "not-yet"
+      ? "That call has not happened yet, so it cannot be marked."
+      : reason === "cancelled"
+        ? "That call was cancelled, so it has no outcome."
+        : "That call could not be marked. Refresh and try again.";
 
   /** Why a block was refused, in words staff can act on. */
   const blockClash = (refs: string[], reason: string) =>
@@ -276,6 +295,8 @@ export default function Desk() {
   const stale = data.resources.filter((r) => r.syncState !== "ok" || !r.active);
   const trouble = stale.length + data.failedNotices.length + (data.officeFailed > 0 ? 1 : 0);
   const days = Array.from(new Set(ahead.map((a) => dateKey(a.start, TZ))));
+  const unmarked = (past ?? []).filter((c) => c.outcome === null);
+  const marked = (past ?? []).filter((c) => c.outcome !== null);
 
   return (
     <div className="container-site py-12 sm:py-14">
@@ -468,6 +489,95 @@ export default function Desk() {
           </p>
         )}
       </section>
+
+      {/* After the call: what became of it. This is where the Insights funnel gets its last two steps. */}
+      {past !== null && (
+        <section id="desk-outcomes" className="mt-10 scroll-mt-28" aria-labelledby="desk-after">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <h2 id="desk-after" className="font-serif text-[2rem]">
+              After the call
+            </h2>
+            <Link href="/desk/insights/" className="link-quiet text-[0.95rem]">
+              See what these add up to
+            </Link>
+          </div>
+          <p className="mt-2 max-w-3xl text-white/65">
+            Mark each call once its time has passed: held, or missed. If the caller later engages the firm, mark it engaged. Only these marks tell the firm how many booked calls actually happen.
+          </p>
+          {past.length === 0 && <p className="mt-3 text-white/60">No calls in the last 30 days.</p>}
+          {unmarked.length > 0 && (
+            <>
+              <h3 className="mt-5 font-sans text-[0.78rem] font-bold uppercase tracking-[0.2em] text-gold-300">
+                To mark · {unmarked.length}
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {unmarked.map((c) => (
+                  <li key={c.ref} className={`${card} !p-5 grid gap-x-6 gap-y-3 sm:grid-cols-[9.5rem_1fr_auto] sm:items-center`}>
+                    <span className="text-white/80">
+                      <span className="block font-serif text-[1.35rem] leading-none text-white">{shortDay(c.start)}</span>
+                      <span className="mt-1 block text-sm">{time(c.start)}</span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[1.05rem] font-semibold">
+                        {c.firstName} {c.lastName}
+                        <span className="ml-3 text-sm font-normal text-white/55">{c.ref.replace("-", " · ")}</span>
+                      </span>
+                      <span className="block text-white/70">{TOPIC[c.topic] ?? c.topic}</span>
+                    </span>
+                    <span className="flex flex-wrap gap-2">
+                      <button type="button" className={`${smallButton} !border-teal-300/60 !text-teal-300`} disabled={busy} aria-label={`Mark ${c.ref} held`} onClick={() => void act("outcome", { ref: c.ref, outcome: "held" }, outcomeClash)}>
+                        Held
+                      </button>
+                      <button type="button" className={smallButton} disabled={busy} aria-label={`Mark ${c.ref} missed`} onClick={() => void act("outcome", { ref: c.ref, outcome: "missed" }, outcomeClash)}>
+                        Missed
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {marked.length > 0 && (
+            <>
+              <h3 className="mt-6 font-sans text-[0.78rem] font-bold uppercase tracking-[0.2em] text-gold-300">Marked · last 30 days</h3>
+              <ul className="mt-3 space-y-2">
+                {marked.map((c) => {
+                  const mark = OUTCOME[c.outcome as CallOutcome];
+                  return (
+                    <li key={c.ref} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-3">
+                      <span className={`inline-flex min-w-[5.5rem] justify-center rounded-full px-3 py-1 text-sm font-semibold ${mark.tone}`}>{mark.label}</span>
+                      <span className="min-w-0 flex-1 basis-56">
+                        <span className="font-semibold">
+                          {c.firstName} {c.lastName}
+                        </span>
+                        <span className="ml-3 text-sm text-white/55">
+                          {c.ref.replace("-", " · ")} · {shortDay(c.start)}, {time(c.start)}
+                        </span>
+                        {c.outcomeBy && <span className="block text-sm text-white/50">Marked by {c.outcomeBy}</span>}
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        {c.outcome === "held" && (
+                          <button type="button" className={`${smallButton} !border-gold-300/60 !text-gold-200`} disabled={busy} aria-label={`Mark ${c.ref} engaged`} onClick={() => void act("outcome", { ref: c.ref, outcome: "engaged" }, outcomeClash)}>
+                            Engaged
+                          </button>
+                        )}
+                        {c.outcome === "engaged" && (
+                          <button type="button" className={smallButton} disabled={busy} aria-label={`Change ${c.ref} back to held`} onClick={() => void act("outcome", { ref: c.ref, outcome: "held" }, outcomeClash)}>
+                            Back to held
+                          </button>
+                        )}
+                        <button type="button" className={smallButton} disabled={busy} aria-label={`Clear the mark on ${c.ref}`} onClick={() => void act("outcome", { ref: c.ref, outcome: "clear" }, outcomeClash)}>
+                          Clear
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       {/* One day on one line: click a time to block it or open it again. */}
       <DayGrid

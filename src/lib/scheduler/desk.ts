@@ -166,3 +166,34 @@ export async function deskClosure(deps: DeskDeps, body: Record<string, unknown>)
   const result = await deps.runtime.ledger.deskClosure({ date, reason, remove: body.remove === true, actor: staff, now: deps.now });
   return result.ok ? { status: 200, body: result } : { status: result.reason === "not-found" ? 404 : 400, body: { error: result.reason } };
 }
+
+// ---- what became of a call, and the funnel ------------------------------------
+
+/** Calls whose time has passed, for marking. A database that cannot answer yet says so; it is not an error to hide. */
+export async function deskPast(deps: DeskDeps): Promise<DeskResult> {
+  const staff = staffOf(deps);
+  if (!staff || !deps.runtime.ledger) return UNAUTHORIZED;
+  const calls = await deps.runtime.ledger.deskPastCalls({ now: deps.now });
+  return { status: 200, body: { now: deps.now, calls } };
+}
+
+export async function deskOutcome(deps: DeskDeps, body: Record<string, unknown>): Promise<DeskResult> {
+  const staff = staffOf(deps);
+  if (!staff || !deps.runtime.ledger) return UNAUTHORIZED;
+  const ref = typeof body.ref === "string" && /^MM-\d{1,9}$/.test(body.ref) ? body.ref : null;
+  const outcome = body.outcome === "held" || body.outcome === "missed" || body.outcome === "engaged" || body.outcome === "clear" ? body.outcome : null;
+  if (!ref) return bad("ref");
+  if (!outcome) return bad("outcome");
+  const result = await deps.runtime.ledger.deskOutcome({ ref, outcome, actor: staff, now: deps.now });
+  if (result.ok) return { status: 200, body: result };
+  // "Not yet" and "cancelled" are answers the desk shows, not faults.
+  return { status: result.reason === "not-found" ? 404 : result.reason === "invalid" ? 400 : 409, body: { error: result.reason } };
+}
+
+/** The funnel's counts. Served, like everything on the desk, only to a signed-in member of staff. */
+export async function deskInsights(deps: DeskDeps): Promise<DeskResult> {
+  const staff = staffOf(deps);
+  if (!staff || !deps.runtime.ledger) return UNAUTHORIZED;
+  const insights = await deps.runtime.ledger.deskInsights({ now: deps.now });
+  return { status: 200, body: { ...insights } };
+}

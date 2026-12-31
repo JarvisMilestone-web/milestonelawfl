@@ -94,6 +94,50 @@ export interface DeskOverview {
   closures: DeskClosure[];
 }
 
+/** What became of a call once its time had passed. "Engaged" means it was held and led to an engagement. */
+export type CallOutcome = "held" | "missed" | "engaged";
+
+/**
+ * A call whose time has passed, for marking what became of it. It carries no
+ * phone number and no email address: the desk only needs to recognise the call.
+ */
+export interface DeskPastCall {
+  ref: string;
+  start: number;
+  topic: Topic;
+  firstName: string;
+  lastName: string;
+  outcome: CallOutcome | null;
+  /** The member of staff who marked it, and when. */
+  outcomeBy: string | null;
+  outcomeAt: number | null;
+}
+
+export type DeskOutcomeResult = { ok: true; outcome: CallOutcome | null } | { ok: false; reason: "invalid" | "not-found" | "cancelled" | "not-yet" };
+
+/** One step count for each of: started booking, confirmed, attended, engaged. */
+export type FunnelCounts = [number, number, number, number];
+
+/**
+ * One office month of bookings, counted by the topic the visitor chose.
+ * Counts only: no name, number, address or reference is in it.
+ */
+export interface InsightMonth {
+  /** The office month the bookings were made in, "YYYY-MM". */
+  month: string;
+  counts: Record<Topic, FunnelCounts>;
+  /** Per topic: confirmed calls with no outcome yet, because they are still ahead or have not been marked. */
+  pending: Record<Topic, number>;
+  /** Calls from this month whose time has passed and that nobody has marked. */
+  unmarked: number;
+}
+
+export interface DeskInsights {
+  now: number;
+  /** Newest month first. A month with no bookings and no starts is left out. */
+  months: InsightMonth[];
+}
+
 export type DeskCallbackResult = { ok: true; status: CallbackStatus; owner: string | null } | { ok: false; reason: "not-found" | "invalid" };
 
 export type DeskBlockResult = { ok: true; id: string } | { ok: false; reason: "invalid" | "not-found" | "has-booking" | "held"; refs?: string[] };

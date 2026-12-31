@@ -3,13 +3,15 @@
 -- Run against a database that has the scheduler migrations applied. The block
 -- creates two test attorneys, exercises every operation, then RAISES its report
 -- on purpose so that everything it did is rolled back. A result that starts
--- with "LEDGER_REPORT" and shows "pass": true on all 59 lines is a pass.
+-- with "LEDGER_REPORT" and shows "pass": true on all 66 lines is a pass.
 -- Cases 01-25 cover the ledger (0001-0003); 26-36 cover sending the queued
 -- notices and the manage-link lookup (0004); 37-45 cover telling the office
 -- (0005); 46-48 cover the request limits (0006); 49-52 cover what the staff
 -- desk reads and its callback queue (0008, and the call's line from 0010);
--- 53-59 cover time off the calendar (0009). On a database without 0009 the last seven are replaced by one line
--- that says they were not run, with "pass": null: 52 passes and that line.
+-- 53-59 cover time off the calendar (0009); 60-66 cover what became of a call
+-- and the funnel (0011). On a database without 0009, or without 0011, that
+-- group of seven is replaced by one line that says it was not run, with
+-- "pass": null.
 --
 -- The two sequences still advance (sequences do not roll back).
 -- On a database with no real bookings, reset them afterwards:
@@ -31,6 +33,8 @@ declare
   ho jsonb; co jsonb; refo text;
   u timestamptz := date_trunc('day', now()) + interval '19 days 15 hours';
   hd jsonb; cd jsonb; refd text; cbref text; rid text; bid uuid; hb jsonb; d date;
+  ins jsonb; cell jsonb; oc text; ob text;
+  mo text := to_char(now() at time zone 'America/New_York', 'YYYY-MM');
   contact jsonb := '{"first_name":"Test","last_name":"Visitor","phone":"(954) 555-0142","email":"test@example.com","language":"en","sms_consent":false,"verified_channel":"email"}';
 begin
   -- The real calendar has its own call line (0007). Set it aside for this run,
@@ -404,5 +408,75 @@ begin
       (res->>'ok')::boolean and res2->>'reason' = 'not-found' and jb->>'reason' = 'invalid' and ok);
   end if;
 
+  -- ---- what became of a call, and the funnel (0011) ---------------------------
+  if to_regprocedure('public.sched_desk_outcome(text,text,text)') is null then
+    r := r || jsonb_build_object('t','60-66 call outcomes and the funnel (0011) are not applied to this database: not run','pass', null);
+  else
+    select count(*) into n from sched_booking_starts;
+    res := sched_booking_started('contract-session-1', 'deed-review');
+    res2 := sched_booking_started('contract-session-1', 'real-estate');   -- the same visit, another topic
+    jb := sched_booking_started('contract-session-2', 'deed-review');
+    select count(*) - n, count(*) filter (where session_hash like '%contract%') into n2, i from sched_booking_starts;
+    r := r || jsonb_build_object('t','60 a start is counted once per visit, and the session is kept only as a hash','pass',
+      (res->>'ok')::boolean and (res2->>'ok')::boolean and (jb->>'ok')::boolean and n2 = 2 and i = 0);
+
+    res := sched_booking_started('contract-session-3', 'yachts');
+    res2 := sched_booking_started('short', 'deed-review');
+    select count(*) - n into n2 from sched_booking_starts;
+    r := r || jsonb_build_object('t','61 a made-up topic or an empty session is not counted','pass',
+      res->>'reason' = 'invalid' and res2->>'reason' = 'invalid' and n2 = 2);
+
+    -- The desk's booked call is still ahead; the very first booking was cancelled in case 18.
+    res := sched_desk_outcome(refd, 'held', 'staff@example.com');
+    res2 := sched_desk_outcome(ref, 'held', 'staff@example.com');
+    select count(*) into n from sched_audit where action like 'outcome-%' and detail->>'ref' in (refd, ref);
+    r := r || jsonb_build_object('t','62 a call cannot be marked before its time, and a cancelled call has no outcome','pass',
+      res->>'reason' = 'not-yet' and res2->>'reason' = 'cancelled' and n = 0);
+
+    -- Put the booked call an hour into the past, as if its time had come.
+    update sched_appointments set starts_at = now() - interval '1 hour' where public_ref = refd;
+    res := sched_desk_outcome(refd, 'held', 'staff@example.com');
+    res2 := sched_desk_outcome(refd, 'engaged', 'partner@example.com');
+    select outcome, outcome_by into oc, ob from sched_appointments where public_ref = refd;
+    select count(*) into n from sched_audit where action in ('outcome-held', 'outcome-engaged') and detail->>'ref' = refd;
+    r := r || jsonb_build_object('t','63 a past call is marked held, then engaged, and each mark is recorded with who made it','pass',
+      (res->>'ok')::boolean and res->>'outcome' = 'held' and res2->>'outcome' = 'engaged'
+      and oc = 'engaged' and ob = 'partner@example.com' and n = 2);
+
+    jb := sched_desk_past_calls(30);
+    select e into cell from jsonb_array_elements(jb) e where e->>'ref' = refd;
+    r := r || jsonb_build_object('t','64 the past-calls list shows the call and its mark, with no phone number or email','pass',
+      cell->>'outcome' = 'engaged' and cell->>'first_name' = 'Test' and cell->>'outcome_by' = 'partner@example.com'
+      and not (cell ? 'phone') and not (cell ? 'email'));
+
+    ins := sched_desk_insights(1);
+    select m->'topics' into cell from jsonb_array_elements(ins->'months') m where m->>'month' = mo;
+    r := r || jsonb_build_object('t','65 the funnel counts this month by topic: a mark moves attended and engaged, started is never below confirmed, and it holds counts only','pass',
+      (cell->'wills-trusts'->>'attended')::int >= 1 and (cell->'wills-trusts'->>'engaged')::int >= 1
+      and (cell->'wills-trusts'->>'started')::int >= (cell->'wills-trusts'->>'confirmed')::int
+      and (cell->'wills-trusts'->>'confirmed')::int >= (cell->'wills-trusts'->>'attended')::int
+      and (cell->'deed-review'->>'started')::int >= 2
+      and ins::text not like '%Test%' and ins::text not like '%555%' and ins::text not like '%MM-%');
+
+    res := sched_desk_outcome(refd, 'clear', 'staff@example.com');
+    select (outcome is null and outcome_by is null and outcome_at is null) into ok from sched_appointments where public_ref = refd;
+    res2 := sched_desk_outcome(refd, 'won', 'staff@example.com');
+    jb := sched_desk_outcome(refd, 'held', '  ');
+    hb := sched_desk_outcome('MM-0', 'held', 'staff@example.com');
+    ok := ok
+      and not has_function_privilege('anon', 'public.sched_booking_started(text,text)', 'execute')
+      and not has_function_privilege('authenticated', 'public.sched_desk_past_calls(integer)', 'execute')
+      and not has_function_privilege('anon', 'public.sched_desk_outcome(text,text,text)', 'execute')
+      and not has_function_privilege('authenticated', 'public.sched_desk_insights(integer)', 'execute')
+      and not has_table_privilege('anon', 'public.sched_booking_starts', 'select')
+      and has_function_privilege('service_role', 'public.sched_booking_started(text,text)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_past_calls(integer)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_outcome(text,text,text)', 'execute')
+      and has_function_privilege('service_role', 'public.sched_desk_insights(integer)', 'execute');
+    r := r || jsonb_build_object('t','66 a mark can be cleared; a made-up, nameless or unknown one is refused; only the service role can call any of it','pass',
+      (res->>'ok')::boolean and res->>'outcome' is null and res2->>'reason' = 'invalid'
+      and jb->>'reason' = 'no-actor' and hb->>'reason' = 'not-found' and ok);
+  end if;
+
   raise exception 'LEDGER_REPORT %', r::text;
-end $;
+end $$;

@@ -15,6 +15,7 @@ import {
   TOPICS,
   approvedMessage,
   biggestDrop,
+  cohortsFrom,
   decisions,
   funnel,
   funnelOf,
@@ -24,6 +25,7 @@ import {
   intakeReducer,
   intakeRows,
   invitationOpen,
+  monthLabel,
   releaseSummary,
   settledFees,
   staffCard,
@@ -31,6 +33,7 @@ import {
 import type { Cohort, IntakeAction, IntakeState } from "./practice-desk";
 import { PRIVATE_ROUTES, PUBLIC_ROUTES } from "./routes";
 import { REVIEWED_EMAIL_LANGUAGES, REVIEWED_PAGE_LANGUAGES } from "./scheduler/config";
+import type { DeskInsights } from "./scheduler/desk-types";
 import { SEARCH_INDEX } from "./search-index";
 import { NAV } from "./site";
 
@@ -230,6 +233,76 @@ describe("practice desk: what happened after the click", () => {
   });
 });
 
+describe("practice desk: the firm's own months", () => {
+  const months: DeskInsights = {
+    now: Date.UTC(2027, 1, 3, 14),
+    months: [
+      {
+        month: "2027-02",
+        counts: { "wills-trusts": [24, 20, 12, 4], "real-estate": [12, 10, 5, 1], "deed-review": [3, 2, 1, 0], "help-me-choose": [2, 1, 0, 0] },
+        pending: { "wills-trusts": 4, "real-estate": 0, "deed-review": 1, "help-me-choose": 1 },
+        unmarked: 3,
+      },
+      {
+        month: "2027-01",
+        counts: { "wills-trusts": [30, 18, 13, 5], "real-estate": [20, 12, 9, 2], "deed-review": [0, 0, 0, 0], "help-me-choose": [0, 0, 0, 0] },
+        pending: { "wills-trusts": 0, "real-estate": 0, "deed-review": 0, "help-me-choose": 0 },
+        unmarked: 0,
+      },
+    ],
+  };
+
+  it("names each month and keeps the order the desk sends, newest first", () => {
+    const cohorts = cohortsFrom(months);
+    expect(cohorts.map((c) => [c.id, c.label])).toEqual([["2027-02", "February 2027"], ["2027-01", "January 2027"]]);
+    expect(monthLabel("2026-12")).toBe("December 2026");
+    expect(cohorts[0].unmarked).toBe(3);
+    expect(funnelOf(cohorts[1], "all").steps.map((s) => s.count)).toEqual([50, 30, 22, 7]);
+    expect(funnel("2027-01", "all", cohorts).keptRate).toBe(73);
+  });
+
+  it("leaves a call that has no outcome yet out of the kept rate, and says how many", () => {
+    const [february] = cohortsFrom(months);
+    const wills = funnelOf(february, "wills-trusts");
+    // 12 attended out of the 16 whose outcome is known; 4 more are still ahead or unmarked.
+    expect(wills.keptRate).toBe(75);
+    expect(wills.pending).toBe(4);
+    expect(wills.sentence).toBe("12 attended out of 16 with a known outcome. 4 more are still ahead or not marked.");
+    // Counted against all twenty confirmed, the same month would read 60%: four calls that have not happened would count as missed.
+    expect(Math.round((12 / 20) * 100)).toBe(60);
+    const all = funnelOf(february, "all");
+    expect(all.steps.map((s) => s.count)).toEqual([41, 33, 18, 5]);
+    expect(all.pending).toBe(6);
+    expect(all.keptRate).toBe(67);
+    expect(all.sentence).toBe("18 attended out of 27 with a known outcome. 6 more are still ahead or not marked.");
+    // With nothing waiting the sentence is the plain one.
+    expect(funnelOf(cohortsFrom(months)[1], "all").sentence).toBe("22 attended out of 30 confirmed. Review cancellations and missed calls before increasing spend.");
+  });
+
+  it("gives no rate, and says why, while no call has an outcome", () => {
+    const waiting: Cohort = {
+      id: "2027-03",
+      label: "March 2027",
+      counts: { "wills-trusts": [12, 11, 0, 0], "real-estate": [11, 10, 0, 0], "deed-review": [0, 0, 0, 0], "help-me-choose": [0, 0, 0, 0] },
+      pending: { "wills-trusts": 11, "real-estate": 10, "deed-review": 0, "help-me-choose": 0 },
+      unmarked: 4,
+    };
+    const all = funnelOf(waiting, "all");
+    expect(all.keptRate).toBeNull();
+    expect(all.suppressed).toBe(false);
+    expect(all.sentence).toContain("No call from this month has an outcome yet.");
+  });
+
+  it("holds back a small topic in a real month exactly as in a sample one", () => {
+    const [february] = cohortsFrom(months);
+    // Deed review and "not sure yet" are under ten at every step: both are held, so neither can be found by subtraction.
+    expect(funnelOf(february, "deed-review").steps.every((s) => s.count === null)).toBe(true);
+    expect(funnelOf(february, "deed-review").pending).toBeNull();
+    expect(funnelOf(february, "help-me-choose").keptRate).toBeNull();
+    for (const held of heldTopics(february.counts)) expect(held.size).not.toBe(1);
+  });
+});
+
 describe("practice desk: the screens", () => {
   const screens = ["/desk/intake/", "/desk/approvals/", "/desk/insights/"];
 
@@ -255,11 +328,15 @@ describe("practice desk: the screens", () => {
     expect(DESK_MENU.map((m) => m.id)).toEqual(["today", "intake", "approvals", "insights", "model"]);
   });
 
-  it("takes nothing typed and sends nothing anywhere", () => {
+  it("takes nothing typed, and asks the server two things only: who is signed in, and the firm's counts", () => {
     for (const file of readdirSync("src/components/desk")) {
       const text = readFileSync(path.join("src/components/desk", file), "utf8");
       expect(text, file).not.toMatch(/<input|<textarea|<select|contentEditable|type="file"|FormData/);
-      expect(text, file).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|\/api\/|localStorage|sessionStorage/);
+      // Nothing is posted, and nothing is kept in the browser.
+      expect(text, file).not.toMatch(/XMLHttpRequest|sendBeacon|localStorage|sessionStorage|method:|body:/);
+      const asked = Array.from(text.matchAll(/fetch\("([^"]+)"/g)).map((m) => m[1]);
+      expect(asked, file).toEqual(file === "Insights.tsx" ? ["/api/desk/status/", "/api/desk/insights/"] : []);
+      expect((text.match(/\bfetch\(/g) ?? []).length, file).toBe(asked.length);
     }
   });
 

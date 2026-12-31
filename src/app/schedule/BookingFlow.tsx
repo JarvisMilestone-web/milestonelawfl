@@ -254,7 +254,8 @@ export default function BookingFlow() {
   async function placeHold() {
     if (start === null) return;
     setBusy(true);
-    const result = await call("holds", { start });
+    // A new booking says its topic, so the firm can count how many visitors started. A move says nothing new.
+    const result = await call("holds", editing ? { start } : { start, topic });
     setBusy(false);
     if (result.ok) {
       setHold({ holdId: String(result.data.holdId), expiresAt: Number(result.data.expiresAt), start });

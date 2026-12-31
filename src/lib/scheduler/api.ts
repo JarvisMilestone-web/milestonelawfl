@@ -104,6 +104,15 @@ export async function postHold(ctx: Ctx, body: Record<string, unknown>): Promise
   if (start === null) return bad("start");
   const result = await ctx.runtime.ledger.placeHold({ serviceId: INITIAL_CALL.id, start, sessionKey: ctx.sessionKey, now: ctx.now });
   if (result.ok) {
+    // A new booking says which topic it is about; moving a booked call does not, and is not a new start.
+    const about = topic(body.topic);
+    if (about) {
+      try {
+        await ctx.runtime.ledger.bookingStarted({ sessionKey: ctx.sessionKey, topic: about, now: ctx.now });
+      } catch {
+        /* a count for the firm's own funnel: it never stops a visitor holding a time */
+      }
+    }
     return { status: 200, body: { ok: true, holdId: result.holdId, start: result.start, expiresAt: result.expiresAt } };
   }
   return { status: 409, body: { ok: false, reason: result.reason, alternatives: result.alternatives } };

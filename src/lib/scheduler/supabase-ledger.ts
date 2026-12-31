@@ -1,6 +1,6 @@
 import { candidateStarts, computeSlots } from "./availability";
 import { INITIAL_CALL, OFFICE } from "./config";
-import { CallbackStorageError } from "./ledger";
+import { CallbackStorageError, OUTCOMES, TOPICS } from "./ledger";
 import type {
   AppointmentView,
   CallbackInput,
@@ -16,7 +16,18 @@ import type {
   OfficeNoticeKind,
   OutboundNotice,
 } from "./ledger";
-import type { CallbackStatus, DeskBlockResult, DeskCallbackResult, DeskClosureResult, DeskOverview } from "./desk-types";
+import type {
+  CallOutcome,
+  CallbackStatus,
+  DeskBlockResult,
+  DeskCallbackResult,
+  DeskClosureResult,
+  DeskInsights,
+  DeskOutcomeResult,
+  DeskOverview,
+  DeskPastCall,
+  FunnelCounts,
+} from "./desk-types";
 import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic, Weekday } from "./types";
 
 /**
@@ -379,6 +390,65 @@ export class SupabaseLedger implements Ledger {
     });
     if (row.ok) return { ok: true, booked: row.booked ?? [] };
     return { ok: false, reason: row.reason === "not-found" ? "not-found" : "invalid" };
+  }
+
+  // ---- what became of a call, and the funnel (0011) ---------------------------
+
+  // The database clock decides the office day; `now` is not sent.
+  async bookingStarted(input: { sessionKey: string; topic: Topic; now: number }): Promise<void> {
+    await this.rpc<{ ok: boolean }>("sched_booking_started", { p_session: input.sessionKey, p_topic: input.topic });
+  }
+
+  async deskPastCalls(input: { now: number; days?: number }): Promise<DeskPastCall[]> {
+    const rows = await this.rpc<
+      Array<{ ref: string; starts_at: string; topic: Topic; first_name: string; last_name: string; outcome: string | null; outcome_by: string | null; outcome_at: string | null }>
+    >("sched_desk_past_calls", { p_days: input.days ?? 30 });
+    return rows.map((row) => ({
+      ref: row.ref,
+      start: Date.parse(row.starts_at),
+      topic: row.topic,
+      firstName: row.first_name,
+      lastName: row.last_name,
+      outcome: OUTCOMES.includes(row.outcome as CallOutcome) ? (row.outcome as CallOutcome) : null,
+      outcomeBy: row.outcome_by ?? null,
+      outcomeAt: row.outcome_at ? Date.parse(row.outcome_at) : null,
+    }));
+  }
+
+  async deskOutcome(input: { ref: string; outcome: CallOutcome | "clear"; actor: string; now: number }): Promise<DeskOutcomeResult> {
+    const row = await this.rpc<{ ok: boolean; outcome?: string | null; reason?: string }>("sched_desk_outcome", {
+      p_ref: input.ref,
+      p_outcome: input.outcome,
+      p_actor: input.actor,
+    });
+    if (row.ok) return { ok: true, outcome: OUTCOMES.includes(row.outcome as CallOutcome) ? (row.outcome as CallOutcome) : null };
+    const reason = row.reason === "not-found" || row.reason === "cancelled" || row.reason === "not-yet" ? row.reason : "invalid";
+    return { ok: false, reason };
+  }
+
+  async deskInsights(input: { now: number; months?: number }): Promise<DeskInsights> {
+    const row = await this.rpc<{
+      now: string;
+      months: Array<{ month: string; unmarked: number; topics: Record<string, { started?: number; confirmed?: number; attended?: number; engaged?: number; pending?: number }> }>;
+    }>("sched_desk_insights", { p_months: input.months ?? 6 });
+    const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    return {
+      now: Date.parse(row.now),
+      months: row.months
+        .filter((m) => /^\d{4}-\d{2}$/.test(m.month))
+        .map((m) => ({
+          month: m.month,
+          // A topic the database did not mention had nothing that month. One it should not know is ignored.
+          counts: Object.fromEntries(
+            TOPICS.map((t) => {
+              const c = m.topics?.[t] ?? {};
+              return [t, [count(c.started), count(c.confirmed), count(c.attended), count(c.engaged)] as FunnelCounts];
+            }),
+          ) as Record<Topic, FunnelCounts>,
+          pending: Object.fromEntries(TOPICS.map((t) => [t, count(m.topics?.[t]?.pending)])) as Record<Topic, number>,
+          unmarked: count(Number(m.unmarked)),
+        })),
+    };
   }
 
   // The database clock decides the window; `now` is not sent.

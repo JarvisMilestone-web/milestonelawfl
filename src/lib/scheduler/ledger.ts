@@ -1,6 +1,19 @@
 import { candidateStarts, computeSlots, occupied } from "./availability";
 import { HOLD_TTL_MS } from "./config";
-import type { CallbackStatus, DeskBlockResult, DeskCallbackResult, DeskClosure, DeskClosureResult, DeskOverview } from "./desk-types";
+import type {
+  CallOutcome,
+  CallbackStatus,
+  DeskBlockResult,
+  DeskCallbackResult,
+  DeskClosure,
+  DeskClosureResult,
+  DeskInsights,
+  DeskOutcomeResult,
+  DeskOverview,
+  DeskPastCall,
+  FunnelCounts,
+  InsightMonth,
+} from "./desk-types";
 import { dateKey } from "./time";
 import { overlaps } from "./types";
 import type { Contact, Interval, Language, OfficeRules, ServiceRule, Slot, Topic } from "./types";
@@ -56,7 +69,14 @@ export interface Appointment {
   createdAt: number;
   /** When it was last moved or cancelled. */
   updatedAt?: number;
+  /** What became of the call, once staff have marked it. */
+  outcome?: CallOutcome;
+  outcomeAt?: number;
+  outcomeBy?: string;
 }
+
+export const TOPICS: readonly Topic[] = ["wills-trusts", "real-estate", "deed-review", "help-me-choose"];
+export const OUTCOMES: readonly CallOutcome[] = ["held", "missed", "engaged"];
 
 export type JobKind = "confirmation" | "reminder-day-before" | "reminder-same-day" | "cancellation";
 
@@ -191,6 +211,12 @@ export interface Ledger {
   finishOfficeNotice(input: { id: string; ok: boolean; detail?: string; now: number }): Promise<OfficeFinishStatus>;
   /** Count one request against a bucket. True while the bucket is within its limit for the window. */
   rateHit(input: { bucket: string; limit: number; windowSec: number; now: number }): Promise<boolean>;
+  /**
+   * Count one visitor starting to book: once per browser session per office
+   * day, with the topic they chose and nothing else. It is a count for the
+   * firm's own funnel; a caller must never let a failure here stop a booking.
+   */
+  bookingStarted(input: { sessionKey: string; topic: Topic; now: number }): Promise<void>;
 
   // ---- the staff desk: served only to a signed-in member of staff ----------
   /** The calls ahead, the callback queue and anything that went wrong. */
@@ -202,6 +228,12 @@ export interface Ledger {
   deskUnblock(input: { id: string; actor: string; now: number }): Promise<{ ok: boolean }>;
   /** Close an office date to online booking, or open it again. Calls already booked that day stay booked. */
   deskClosure(input: { date: string; reason?: string; remove?: boolean; actor: string; now: number }): Promise<DeskClosureResult>;
+  /** Calls whose time has passed, newest first, for marking what became of them. */
+  deskPastCalls(input: { now: number; days?: number }): Promise<DeskPastCall[]>;
+  /** Record what became of a call (held, missed, engaged), or clear a mark made by mistake. */
+  deskOutcome(input: { ref: string; outcome: CallOutcome | "clear"; actor: string; now: number }): Promise<DeskOutcomeResult>;
+  /** The funnel, month by month and topic by topic. Counts only. */
+  deskInsights(input: { now: number; months?: number }): Promise<DeskInsights>;
 }
 
 interface Allocation {
@@ -520,6 +552,23 @@ export class MemoryLedger implements Ledger {
     return hits <= input.limit;
   }
 
+  // ---- the funnel's first step --------------------------------------------------
+
+  /** One entry per browser session per office day: the day and the topic, nothing about the visitor. */
+  private readonly starts = new Map<string, { day: string; topic: Topic }>();
+
+  /** Test hook: simulate the count being unreachable. A booking must go through regardless. */
+  failStartCount = false;
+
+  async bookingStarted(input: { sessionKey: string; topic: Topic; now: number }): Promise<void> {
+    if (this.failStartCount) throw new Error("The start could not be counted.");
+    if (input.sessionKey.length < 8 || !TOPICS.includes(input.topic)) return;
+    const day = dateKey(input.now, this.office.timeZone);
+    const key = `${input.sessionKey}|${day}`;
+    // The first topic of the day stands: choosing another time, or another topic, is the same visit.
+    if (!this.starts.has(key)) this.starts.set(key, { day, topic: input.topic });
+  }
+
   // ---- telling the office ---------------------------------------------------
 
   async claimOfficeNotices(input: { now: number; limit?: number }): Promise<OfficeNotice[]> {
@@ -771,6 +820,128 @@ export class MemoryLedger implements Ledger {
     this.audit.push({ at: now, actor: input.actor, action: "closure-added", detail: { date, booked } });
     // Calls already booked that day stay booked. They are listed so the office can phone them.
     return { ok: true, booked };
+  }
+
+  // ---- the staff desk: what became of a call, and the funnel -----------------
+
+  async deskPastCalls(input: { now: number; days?: number }): Promise<DeskPastCall[]> {
+    const { now } = input;
+    const days = Math.max(1, Math.min(input.days ?? 30, 90));
+    return Array.from(this.appointments.values())
+      .filter((a) => a.status === "confirmed" && a.start <= now && a.start >= now - days * 24 * HOUR)
+      .sort((a, b) => b.start - a.start)
+      .map((a) => {
+        const c = this.contacts.get(a.contactId)!;
+        return {
+          ref: a.ref,
+          start: a.start,
+          topic: c.topic,
+          firstName: c.firstName,
+          lastName: c.lastName,
+          outcome: a.outcome ?? null,
+          outcomeBy: a.outcomeBy ?? null,
+          outcomeAt: a.outcomeAt ?? null,
+        };
+      });
+  }
+
+  async deskOutcome(input: { ref: string; outcome: CallOutcome | "clear"; actor: string; now: number }): Promise<DeskOutcomeResult> {
+    const { outcome, now } = input;
+    if (!input.actor.trim() || (outcome !== "clear" && !OUTCOMES.includes(outcome))) return { ok: false, reason: "invalid" };
+    const found = this.appointments.get(input.ref);
+    if (!found) return { ok: false, reason: "not-found" };
+    // A cancelled call has no outcome, and a call that has not happened yet cannot have one.
+    if (found.status !== "confirmed") return { ok: false, reason: "cancelled" };
+    if (found.start > now) return { ok: false, reason: "not-yet" };
+    const prior = { outcome: found.outcome ?? null };
+    if (outcome === "clear") {
+      delete found.outcome;
+      delete found.outcomeAt;
+      delete found.outcomeBy;
+    } else {
+      found.outcome = outcome;
+      found.outcomeAt = now;
+      found.outcomeBy = input.actor;
+    }
+    this.audit.push({ at: now, actor: input.actor, action: `outcome-${outcome}`, ref: input.ref, prior });
+    return { ok: true, outcome: found.outcome ?? null };
+  }
+
+  async deskInsights(input: { now: number; months?: number }): Promise<DeskInsights> {
+    const { now } = input;
+    const span = Math.max(1, Math.min(input.months ?? 6, 24));
+    const zone = this.office.timeZone;
+    // The office months in range, as "YYYY-MM", oldest allowed first.
+    const [year, month] = dateKey(now, zone).split("-").map(Number);
+    const first = new Date(Date.UTC(year, month - 1 - (span - 1), 1));
+    const earliest = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}`;
+
+    const months = new Map<string, InsightMonth>();
+    const at = (key: string): InsightMonth => {
+      let entry = months.get(key);
+      if (!entry) {
+        const zero = () => Object.fromEntries(TOPICS.map((t) => [t, 0])) as Record<Topic, number>;
+        entry = { month: key, counts: Object.fromEntries(TOPICS.map((t) => [t, [0, 0, 0, 0]])) as Record<Topic, FunnelCounts>, pending: zero(), unmarked: 0 };
+        months.set(key, entry);
+      }
+      return entry;
+    };
+
+    for (const start of Array.from(this.starts.values())) {
+      const key = start.day.slice(0, 7);
+      if (key >= earliest) at(key).counts[start.topic][0] += 1;
+    }
+    for (const a of Array.from(this.appointments.values())) {
+      // A booking belongs to the month it was made in, whenever the call itself falls.
+      const key = dateKey(a.createdAt, zone).slice(0, 7);
+      if (key < earliest) continue;
+      const topic = this.contacts.get(a.contactId)!.topic;
+      const entry = at(key);
+      entry.counts[topic][1] += 1;
+      if (a.outcome === "held" || a.outcome === "engaged") entry.counts[topic][2] += 1;
+      if (a.outcome === "engaged") entry.counts[topic][3] += 1;
+      if (a.status === "confirmed" && !a.outcome) {
+        entry.pending[topic] += 1;
+        if (a.start <= now) entry.unmarked += 1;
+      }
+    }
+    // Everyone who confirmed also started, so the first step is never shown smaller than the second.
+    for (const entry of Array.from(months.values())) for (const t of TOPICS) entry.counts[t][0] = Math.max(entry.counts[t][0], entry.counts[t][1]);
+    return { now, months: Array.from(months.values()).sort((a, b) => (a.month < b.month ? 1 : -1)) };
+  }
+
+  /**
+   * Put a call straight into the past, as if it had been booked earlier. For
+   * the demonstration and for tests only: a visitor can never book this way.
+   */
+  addPastCall(input: { start: number; createdAt: number; contact: Contact; outcome?: CallOutcome; countStart?: boolean }): string {
+    const service = this.services[0];
+    const ref = `MM-${++this.refSeq}`;
+    const contactId = this.id("c");
+    this.contacts.set(contactId, { ...input.contact });
+    this.appointments.set(ref, {
+      ref,
+      serviceId: service.id,
+      resourceId: service.resourceIds[0],
+      start: input.start,
+      occupiedEnd: occupied(input.start, service).end,
+      status: "confirmed",
+      version: 1,
+      contactId,
+      createdAt: input.createdAt,
+      ...(input.outcome ? { outcome: input.outcome, outcomeAt: input.start + HOUR, outcomeBy: "demonstration" } : {}),
+    });
+    if (input.countStart !== false) {
+      const day = dateKey(input.createdAt, this.office.timeZone);
+      this.starts.set(`seed-${ref}|${day}`, { day, topic: input.contact.topic });
+    }
+    return ref;
+  }
+
+  /** Count a start with nothing booked after it, for the demonstration and for tests. */
+  addStart(input: { at: number; topic: Topic }): void {
+    const day = dateKey(input.at, this.office.timeZone);
+    this.starts.set(`seed-${this.id("s")}|${day}`, { day, topic: input.topic });
   }
 
   // ---- internals ----------------------------------------------------------

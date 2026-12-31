@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { INITIAL_CALL, OFFICE } from "./config";
+import { seedDemo } from "./demo-seed";
 import { MemoryLedger } from "./ledger";
 import type { Ledger } from "./ledger";
 import { officeEmailFrom } from "./office";
@@ -12,6 +13,8 @@ import { SupabaseLedger } from "./supabase-ledger";
  *            SUPABASE_SERVICE_ROLE_KEY and SCHEDULER_SECRET.
  *  demo      An in-memory ledger that forgets everything on restart. Used in
  *            local development, or on a deployment that sets SCHEDULER_DEMO=1.
+ *            With SCHEDULER_DEMO_SEED=1 it starts with fictional past calls,
+ *            so the desk's outcome marking and the funnel can be tried.
  *  closed    A production build without database settings. Online booking is
  *            off; the page shows the office numbers. This is the safe default.
  */
@@ -42,7 +45,11 @@ export function getRuntime(env: Record<string, string | undefined> = process.env
     };
   }
   if (env.NODE_ENV !== "production" || env.SCHEDULER_DEMO === "1") {
-    store.__msDemoLedger ??= new MemoryLedger(OFFICE, [INITIAL_CALL]);
+    if (!store.__msDemoLedger) {
+      store.__msDemoLedger = new MemoryLedger(OFFICE, [INITIAL_CALL]);
+      // Fictional past calls, for the demonstration only. The real ledger above never passes through here.
+      if (env.SCHEDULER_DEMO_SEED === "1") seedDemo(store.__msDemoLedger, Date.now());
+    }
     store.__msDemoSecret ??= randomBytes(32).toString("hex");
     return { mode: "demo", ledger: store.__msDemoLedger, secret: secret ?? store.__msDemoSecret, canDeliverEmail: false, canTellOffice: false };
   }

@@ -48,6 +48,11 @@ export default function PrivacyPage() {
                 and we do not use it for advertising.
               </p>
               <p>
+                After a booked call the office notes whether it took place. When a visitor holds a time, the website
+                also counts that a booking was started, with the day and the topic and nothing that says who it was.
+                The firm uses these counts to see how its booking page is working.
+              </p>
+              <p>
                 Booking a call or asking for a callback does not create an attorney-client relationship. The firm still
                 treats what a prospective client tells it with care.
               </p>

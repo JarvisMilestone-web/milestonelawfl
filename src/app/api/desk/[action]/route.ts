@@ -1,7 +1,20 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { resendMailer } from "@/lib/scheduler/delivery";
-import { deskBlock, deskCallback, deskClosure, deskOverview, deskSession, deskSignin, deskSignout, deskStatus, deskUnblock } from "@/lib/scheduler/desk";
+import {
+  deskBlock,
+  deskCallback,
+  deskClosure,
+  deskInsights,
+  deskOutcome,
+  deskOverview,
+  deskPast,
+  deskSession,
+  deskSignin,
+  deskSignout,
+  deskStatus,
+  deskUnblock,
+} from "@/lib/scheduler/desk";
 import type { DeskDeps, DeskResult } from "@/lib/scheduler/desk";
 import { SESSION_TTL_MS } from "@/lib/scheduler/desk-auth";
 import { enforceLimits } from "@/lib/scheduler/limits";
@@ -67,6 +80,8 @@ export async function GET(_request: Request, { params }: { params: { action: str
   try {
     if (params.action === "status") return reply(deskStatus(deps()));
     if (params.action === "overview") return reply(await deskOverview(deps()));
+    if (params.action === "past") return reply(await deskPast(deps()));
+    if (params.action === "insights") return reply(await deskInsights(deps()));
     return NextResponse.json({ error: "not-found" }, { status: 404, headers: noStore });
   } catch {
     return failure();
@@ -81,6 +96,7 @@ const ACTIONS: Record<string, (d: DeskDeps, body: Record<string, unknown>) => Pr
   block: deskBlock,
   unblock: deskUnblock,
   closure: deskClosure,
+  outcome: deskOutcome,
 };
 
 /** The two steps anyone can reach are counted, so the form cannot be used to send link after link. */

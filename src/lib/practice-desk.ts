@@ -1,6 +1,7 @@
 import { fee, figure, price, priceNote } from "./fees";
 import { PAGE_LANGUAGES, isReviewed } from "./language-pages";
 import { OFFERED_LANGUAGES, REVIEWED_EMAIL_LANGUAGES, REVIEWED_PAGE_LANGUAGES } from "./scheduler/config";
+import type { DeskInsights } from "./scheduler/desk-types";
 
 /**
  * The practice desk's three working screens beside "today at the firm":
@@ -12,11 +13,13 @@ import { OFFERED_LANGUAGES, REVIEWED_EMAIL_LANGUAGES, REVIEWED_PAGE_LANGUAGES } 
  *   Insights   "What happened after the click?": a month's inquiries followed
  *              from a started booking to an engagement.
  *
- * Intake and insights run on invented sample data and say so on the screen:
- * the firm's conflict system is not part of this website, and nobody yet
- * records whether a booked call was held or led to an engagement. Approvals
- * is real: it reads the same switches the website itself reads, so a
- * translation the firm approves leaves the list by itself.
+ * Intake runs on one invented file and says so on the screen: the firm's
+ * conflict system is not part of this website. Approvals is real: it reads
+ * the same switches the website itself reads, so a translation the firm
+ * approves leaves the list by itself. Insights is real for a signed-in member
+ * of staff, counted from the firm's own bookings and the outcomes staff mark
+ * on the desk; anyone else, and a desk that is not switched on, sees three
+ * invented months, labelled as a sample.
  */
 
 // ---- the desk's own menu ------------------------------------------------------
@@ -262,8 +265,16 @@ export type StepCounts = readonly [number, number, number, number];
 export interface Cohort {
   id: string;
   label: string;
-  /** One row of counts for each booking topic. Invented numbers. */
+  /** One row of counts for each booking topic. */
   counts: Record<TopicId, StepCounts>;
+  /**
+   * Per topic: confirmed calls with no outcome yet, because they are still
+   * ahead or nobody has marked them. They are left out of the kept rate, which
+   * would otherwise count a call that has not happened as one that was missed.
+   */
+  pending?: Record<TopicId, number>;
+  /** Calls from this month whose time has passed and that nobody has marked. */
+  unmarked?: number;
 }
 
 /** The topics a visitor can choose when booking, under the names the desk already uses for them. */
@@ -292,7 +303,27 @@ export const FUNNEL_STEPS = ["Started booking", "Confirmed", "Attended", "Engage
 export const SMALL_SEGMENT = 10;
 
 export const isSegment = (v: unknown): v is SegmentId => SEGMENTS.some((s) => s.id === v);
-export const cohortOf = (id: string): Cohort => COHORTS.find((c) => c.id === id) ?? COHORTS[0];
+export const cohortOf = (id: string, cohorts: readonly Cohort[] = COHORTS): Cohort => cohorts.find((c) => c.id === id) ?? cohorts[0];
+
+/** "2027-01" as "January 2027". */
+export function monthLabel(month: string): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(Date.UTC(year, m - 1, 1));
+}
+
+/**
+ * The firm's own months, as the desk's database returns them, in the shape the
+ * screen draws. Newest first, as they arrive.
+ */
+export function cohortsFrom(insights: DeskInsights): Cohort[] {
+  return insights.months.map((m) => ({
+    id: m.month,
+    label: monthLabel(m.month),
+    counts: Object.fromEntries(TOPICS.map((t) => [t.id, [...m.counts[t.id]] as unknown as StepCounts])) as Record<TopicId, StepCounts>,
+    pending: Object.fromEntries(TOPICS.map((t) => [t.id, m.pending[t.id]])) as Record<TopicId, number>,
+    unmarked: m.unmarked,
+  }));
+}
 
 /**
  * Which topics' figures are held back at each step.
@@ -325,8 +356,14 @@ export interface FunnelStep {
 
 export interface Funnel {
   steps: FunnelStep[];
-  /** Attended out of confirmed, as a whole percentage. Null when either figure is held back. */
+  /**
+   * Attended out of the confirmed calls whose outcome is known, as a whole
+   * percentage. Null when a figure it needs is held back, or no call has an
+   * outcome yet.
+   */
   keptRate: number | null;
+  /** Confirmed calls with no outcome yet. Null when the confirmed figure is held back. */
+  pending: number | null;
   /** True when at least one figure was held back. */
   suppressed: boolean;
   sentence: string;
@@ -349,16 +386,23 @@ export function funnelOf(cohort: Cohort, segment: SegmentId): Funnel {
   });
   const suppressed = steps.some((s) => s.count === null);
   const [, confirmed, attended] = steps;
-  const keptRate = confirmed.count !== null && attended.count !== null && confirmed.count > 0 ? Math.round((attended.count / confirmed.count) * 100) : null;
-  const sentence =
-    keptRate === null
-      ? "Too few calls in this group to report a rate. Look at all inquiries, or a longer period."
-      : `${attended.count} attended out of ${confirmed.count} confirmed. Review cancellations and missed calls before increasing spend.`;
-  return { steps, keptRate, suppressed, sentence };
+  const waiting = segment === "all" ? TOPICS.reduce((sum, t) => sum + (cohort.pending?.[t.id] ?? 0), 0) : (cohort.pending?.[segment] ?? 0);
+  const known = confirmed.count !== null && attended.count !== null;
+  // A call still ahead, or not marked, is neither kept nor missed: it is left out of the rate.
+  const decided = known ? (confirmed.count as number) - waiting : 0;
+  const keptRate = known && decided > 0 ? Math.round(((attended.count as number) / decided) * 100) : null;
+  const sentence = !known
+    ? "Too few calls in this group to report a rate. Look at all inquiries, or a longer period."
+    : decided <= 0
+      ? "No call from this month has an outcome yet. The rate appears once calls are marked on the desk."
+      : waiting > 0
+        ? `${attended.count} attended out of ${decided} with a known outcome. ${waiting} more ${waiting === 1 ? "is" : "are"} still ahead or not marked.`
+        : `${attended.count} attended out of ${confirmed.count} confirmed. Review cancellations and missed calls before increasing spend.`;
+  return { steps, keptRate, pending: confirmed.count === null ? null : waiting, suppressed, sentence };
 }
 
-/** The funnel for one of the sample months, by its id. */
-export const funnel = (cohortId: string, segment: SegmentId): Funnel => funnelOf(cohortOf(cohortId), segment);
+/** The funnel for one month by its id: one of the sample months unless other months are given. */
+export const funnel = (cohortId: string, segment: SegmentId, cohorts: readonly Cohort[] = COHORTS): Funnel => funnelOf(cohortOf(cohortId, cohorts), segment);
 
 /** Where a month loses the most people, as the step and how many did not continue. Null when figures are held back. */
 export function biggestDrop(f: Funnel): { from: string; to: string; lost: number } | null {
