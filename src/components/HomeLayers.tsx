@@ -96,7 +96,8 @@ const ICONS: LucideIcon[] = [House, Network, FileCheck2, CalendarDays];
 /** Layers move by sliding, so stacking and spreading them is one smooth motion. */
 const slide = "transition-all duration-700 ease-out motion-reduce:transition-none";
 
-function Drawing({ active, stacked }: { active: number; stacked: boolean }) {
+/** The sample home on its four plates. The portal preview draws the same home beside a property asset. */
+export function Drawing({ active, stacked }: { active: number; stacked: boolean }) {
   const corner = P([LOT.w, 0, 0]).split(",").map(Number);
   // A layer drawn at the house's own level, then slid down by its depth.
   const drop = (i: number) => ({ transform: `translateY(${(layerDepth(i, stacked) * S).toFixed(1)}px)` });

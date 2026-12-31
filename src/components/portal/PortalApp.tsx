@@ -5,15 +5,21 @@ import {
   ArrowLeftRight,
   Bell,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   CircleHelp,
+  FileSearch,
   FileText,
+  GitCompareArrows,
+  HandHeart,
+  KeyRound,
   LayoutGrid,
   Lock,
   MessageSquare,
   Receipt,
   RotateCcw,
   Search,
+  Shield,
   ShieldCheck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -29,7 +35,8 @@ import {
   ReviewView,
   SessionView,
 } from "@/components/portal/PortalViews";
-import { SAMPLE, START, VIEWS, activity, canOpen, homeView, isView, nextStep, parsePortal, portalReducer } from "@/lib/portal-sample";
+import { CheckinView, FundingView, PermissionView, RecordView, SuccessorView, TimelinesView } from "@/components/portal/PortalMore";
+import { SAMPLE, START, SUBVIEWS, VIEWS, activity, canOpen, homeView, isView, nextStep, parentOf, parsePortal, portalReducer } from "@/lib/portal-sample";
 import type { PortalAction, PortalState, ViewId } from "@/lib/portal-sample";
 import { SITE } from "@/lib/site";
 
@@ -51,6 +58,12 @@ const ICON: Record<ViewId, LucideIcon> = {
   connections: ArrowLeftRight,
   session: ShieldCheck,
   help: CircleHelp,
+  permission: KeyRound,
+  timelines: GitCompareArrows,
+  record: FileSearch,
+  successor: HandHeart,
+  funding: Shield,
+  checkin: CalendarClock,
 };
 
 /** How long the sample "team review" of the replacement copy takes. */
@@ -103,6 +116,13 @@ export default function PortalApp() {
     const timer = window.setTimeout(() => dispatch({ type: "deed-reviewed" }), REVIEW_MS);
     return () => window.clearTimeout(timer);
   }, [state.deed, dispatch]);
+
+  // The sample attorney "reads" the bank's letter a moment after it arrives. The letter alone verifies nothing.
+  useEffect(() => {
+    if (state.bank !== "received") return;
+    const timer = window.setTimeout(() => dispatch({ type: "bank-verified" }), REVIEW_MS);
+    return () => window.clearTimeout(timer);
+  }, [state.bank, dispatch]);
 
   const go = useCallback((next: ViewId) => {
     const target = canOpen(latest.current, next) ? next : homeView(latest.current);
@@ -164,7 +184,8 @@ export default function PortalApp() {
   const navButton = (v: (typeof VIEWS)[number], compact = false) => {
     const Icon = ICON[v.id];
     const open = canOpen(state, v.id);
-    const current = view === v.id;
+    // A screen opened from another keeps the menu entry it came from lit.
+    const current = parentOf(view) === v.id;
     return (
       <button
         key={v.id}
@@ -286,7 +307,13 @@ export default function PortalApp() {
             {view === "review" && <ReviewView {...props} />}
             {view === "messages" && <MessagesView {...props} />}
             {view === "fees" && <EngagementView {...props} />}
-            {view === "connections" && <ConnectionsView />}
+            {view === "connections" && <ConnectionsView {...props} />}
+            {view === "permission" && <PermissionView {...props} />}
+            {view === "timelines" && <TimelinesView {...props} />}
+            {view === "record" && <RecordView {...props} />}
+            {view === "successor" && <SuccessorView {...props} />}
+            {view === "funding" && <FundingView {...props} />}
+            {view === "checkin" && <CheckinView {...props} />}
             {view === "session" && <SessionView {...props} />}
             {view === "help" && <HelpView />}
           </div>
@@ -296,7 +323,7 @@ export default function PortalApp() {
       {switcher && (
         <Dialog title="Go to" onClose={() => setSwitcher(false)}>
           <div className="grid gap-1.5 sm:grid-cols-2">
-            {VIEWS.map((v) => {
+            {[...VIEWS, ...SUBVIEWS].map((v) => {
               const Icon = ICON[v.id];
               const open = canOpen(state, v.id);
               return (

@@ -6,11 +6,14 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bookmark,
+  CalendarClock,
   CalendarDays,
   Check,
   ChevronRight,
   CloudUpload,
   FileText,
+  GitCompareArrows,
+  HandHeart,
   History,
   IdCard,
   List,
@@ -25,6 +28,8 @@ import {
   Phone,
   RotateCcw,
   ScrollText,
+  Shield,
+  TriangleAlert,
   Users,
   X,
 } from "lucide-react";
@@ -42,6 +47,7 @@ import {
   SCOPE_ROWS,
   SIGNING_CHECKS,
   SIGNING_PREFERENCES,
+  SUCCESSOR_ASK,
   activity,
   deedHistory,
   keptQuestions,
@@ -82,11 +88,19 @@ export function Title({ eyebrow, children }: { eyebrow: string[]; children: Reac
   );
 }
 
-const card = "panel p-6 sm:p-8";
-const cardNavy = "panel-navy p-6 sm:p-8";
-const grid = "mt-7 grid gap-5 lg:grid-cols-2 lg:gap-6";
+export const card = "panel p-6 sm:p-8";
+export const cardNavy = "panel-navy p-6 sm:p-8";
+export const grid = "mt-7 grid gap-5 lg:grid-cols-2 lg:gap-6";
 
-function CardTitle({ eyebrow, children, id }: { eyebrow: string[]; children: ReactNode; id?: string }) {
+/**
+ * Where a row's badge sits. Beside the text when the row is wide enough;
+ * under it on a phone and in the narrow two-column layout, where a badge at
+ * the side would squeeze the text to a word a line.
+ */
+export const BADGE_BESIDE = "hidden sm:inline-flex lg:hidden xl:inline-flex";
+export const BADGE_UNDER = "mt-2 inline-flex sm:hidden lg:inline-flex xl:hidden";
+
+export function CardTitle({ eyebrow, children, id }: { eyebrow: string[]; children: ReactNode; id?: string }) {
   return (
     <>
       <Eyebrow parts={eyebrow} className="!text-[0.72rem]" />
@@ -97,7 +111,7 @@ function CardTitle({ eyebrow, children, id }: { eyebrow: string[]; children: Rea
   );
 }
 
-function Row({
+export function Row({
   icon: Icon,
   title,
   sub,
@@ -133,7 +147,7 @@ function Row({
   );
 }
 
-function Steps({ lines, dark }: { lines: { title: string; sub: string; state: "done" | "now" | "later" }[]; dark?: boolean }) {
+export function Steps({ lines, dark }: { lines: { title: string; sub: string; state: "done" | "now" | "later" }[]; dark?: boolean }) {
   return (
     <ol className={`relative mt-6 space-y-5 border-l pl-6 ${dark ? "border-gold-300/35" : "border-gold-500/45"}`}>
       {lines.map((l, i) => (
@@ -392,7 +406,7 @@ export function OverviewView({ state, go }: ViewProps) {
         <section className={`${card} !py-3 lg:hidden`} aria-label="Shortcuts">
           <Row icon={MessageSquare} title="Ask the team" sub="Open a private message" onClick={() => go("messages")} />
           <Row icon={History} title="See past versions" sub={`${uploads} ${uploads === 1 ? "upload" : "uploads"} received`} onClick={() => go("documents")} />
-          <Row icon={Lock} title="Manage access" sub="No Title sharing" onClick={() => go("connections")} />
+          <Row icon={Lock} title="Manage access" sub={state.title === "allowed" ? "One Title request allowed" : "No Title sharing"} onClick={() => go("connections")} />
         </section>
 
         <section className={card} aria-labelledby="progress-title">
@@ -433,6 +447,23 @@ export function OverviewView({ state, go }: ViewProps) {
             Meeting options
             <ArrowRight size={17} aria-hidden />
           </button>
+        </section>
+
+        {/* What a matter can hold later on: the home's recording, a trust's funding and the years after signing. */}
+        <section className={`${card} lg:col-span-2`} aria-labelledby="later-title">
+          <CardTitle eyebrow={["Later in a matter", "Examples"]} id="later-title">
+            After signing
+          </CardTitle>
+          <div className="mt-3 xl:grid xl:grid-cols-3 xl:gap-x-8 xl:[&>*]:!border-t-0">
+            <Row
+              icon={state.record === "differs" ? TriangleAlert : GitCompareArrows}
+              title="One home, two timelines"
+              sub={state.record === "verified" ? "Recording confirmed" : state.record === "differs" ? "A record needs review" : "Legal work beside the closing"}
+              onClick={() => go(state.record === "differs" ? "record" : "timelines")}
+            />
+            <Row icon={Shield} title="What still needs attention?" sub="A trust's assets, one by one" onClick={() => go("funding")} />
+            <Row icon={CalendarClock} title="A year in review" sub="Has anything changed?" onClick={() => go("checkin")} />
+          </div>
         </section>
       </div>
     </>
@@ -532,22 +563,30 @@ export function ReviewView({ state, dispatch, go }: ViewProps) {
         <section className={`${card} mt-7 max-w-2xl`}>
           <p className="font-serif text-[1.7rem] leading-tight text-navy-900">Your draft comes after the records.</p>
           <p className="mt-3 text-ink-700">The attorney reviews the deed first. Once the team has a complete copy, the notes on your draft open here.</p>
-          <button type="button" className="btn-gold mt-6" onClick={() => go("documents")}>
-            Open the request
-            <ArrowRight size={17} aria-hidden />
-          </button>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" className="btn-gold" onClick={() => go("documents")}>
+              Open the request
+              <ArrowRight size={17} aria-hidden />
+            </button>
+            <button type="button" className="btn-ghost" onClick={() => go("funding")}>
+              See the funding review
+            </button>
+          </div>
         </section>
       </>
     );
   }
 
   const tabs = (
-    <div className="mt-6 inline-flex rounded-full border border-navy-900/20 bg-white p-1" role="group" aria-label="Plan review">
+    <div className="mt-6 inline-flex max-w-full flex-wrap rounded-3xl border border-navy-900/20 bg-white p-1 sm:rounded-full" role="group" aria-label="Plan review">
       <button type="button" aria-pressed={tab === "notes"} onClick={() => setTab("notes")} className={`rounded-full px-5 py-2.5 text-[0.95rem] font-semibold transition-colors ${tab === "notes" ? "bg-navy-900 text-white" : "text-navy-900 hover:bg-navy-900/5"}`}>
         The draft
       </button>
       <button type="button" aria-pressed={tab === "people"} onClick={openPeople} className={`rounded-full px-5 py-2.5 text-[0.95rem] font-semibold transition-colors ${tab === "people" ? "bg-navy-900 text-white" : "text-navy-900 hover:bg-navy-900/5"}`}>
         The people
+      </button>
+      <button type="button" onClick={() => go("funding")} className="rounded-full px-5 py-2.5 text-[0.95rem] font-semibold text-navy-900 transition-colors hover:bg-navy-900/5">
+        Funding
       </button>
     </div>
   );
@@ -862,7 +901,13 @@ export function MessagesView({ state, dispatch }: ViewProps) {
               <p className="mt-1">{r.text}</p>
             </div>
           ))}
-          {sent.length > 0 && <p className="notice-teal mt-5 text-[0.95rem]">In the real portal a member of staff answers here. This is a sample, so no one receives it.</p>}
+          {state.successorAsked && (
+            <div className="ml-auto mt-4 max-w-[26rem] rounded-2xl rounded-tr-md bg-navy-900 px-5 py-3.5 text-white">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-300">{SAMPLE.client.first} · About the trustee guide</p>
+              <p className="mt-1">{SUCCESSOR_ASK}</p>
+            </div>
+          )}
+          {(sent.length > 0 || state.successorAsked) && <p className="notice-teal mt-5 text-[0.95rem]">In the real portal a member of staff answers here. This is a sample, so no one receives it.</p>}
         </section>
 
         <section className={cardNavy} aria-labelledby="reply-title">
@@ -895,7 +940,14 @@ export function MessagesView({ state, dispatch }: ViewProps) {
 
 // ---- connections, session and help ------------------------------------------
 
-export function ConnectionsView() {
+export function ConnectionsView({ state, go }: ViewProps) {
+  const title =
+    state.title === "allowed"
+      ? { badge: "One request allowed", sub: "A separate company. It was asked one question: the recording status." }
+      : state.title === "revoked"
+        ? { badge: "Access revoked", sub: "A separate company. Nothing more is asked for or received." }
+        : { badge: "Not connected", sub: "A separate company. Sees nothing from this matter." };
+  const titleBadge = `items-center rounded-full px-3 py-1 text-xs font-semibold ${state.title === "allowed" ? "bg-gold-100 text-gold-700" : "bg-navy-900/5 text-ink-700"}`;
   return (
     <>
       <Title eyebrow={["Connections", "Your choice"]}>
@@ -905,13 +957,21 @@ export function ConnectionsView() {
         <section className={card} aria-label="Connections">
           <div className="row !py-4">
             <span aria-hidden className="tile"><ScrollText size={20} strokeWidth={1.6} /></span>
-            <span className="min-w-0 flex-1"><span className="row-title">{SITE.shortName}</span><span className="row-sub">Your law firm. Sees this matter.</span></span>
-            <span className="badge-teal !px-3 !py-1 !text-xs">Connected</span>
+            <span className="min-w-0 flex-1">
+              <span className="row-title">{SITE.shortName}</span>
+              <span className="row-sub">Your law firm. Sees this matter.</span>
+              <span className={`badge-teal !px-3 !py-1 !text-xs ${BADGE_UNDER}`}>Connected</span>
+            </span>
+            <span className={`badge-teal shrink-0 !px-3 !py-1 !text-xs ${BADGE_BESIDE}`}>Connected</span>
           </div>
-          <div className="row !py-4">
+          <div className="row !py-4" aria-live="polite">
             <span aria-hidden className="tile"><Lock size={20} strokeWidth={1.6} /></span>
-            <span className="min-w-0 flex-1"><span className="row-title">{SITE.titleCompany}</span><span className="row-sub">A separate company. Sees nothing from this matter.</span></span>
-            <span className="rounded-full bg-navy-900/5 px-3 py-1 text-xs font-semibold text-ink-700">Not connected</span>
+            <span className="min-w-0 flex-1">
+              <span className="row-title">{SITE.titleCompany}</span>
+              <span className="row-sub">{title.sub}</span>
+              <span className={`${titleBadge} ${BADGE_UNDER}`}>{title.badge}</span>
+            </span>
+            <span className={`shrink-0 ${titleBadge} ${BADGE_BESIDE}`}>{title.badge}</span>
           </div>
           <Link href="/title-company/" className="link-quiet mt-5 inline-flex items-center gap-1.5 text-[0.97rem]">
             How the two companies differ
@@ -919,13 +979,33 @@ export function ConnectionsView() {
           </Link>
         </section>
         <section className={cardNavy} aria-labelledby="share-title">
-          <CardTitle eyebrow={["By default"]} id="share-title">
-            Nothing is shared.
+          <CardTitle eyebrow={[state.title === "allowed" ? "By your choice" : "By default"]} id="share-title">
+            {state.title === "allowed" ? "One question, nothing more." : "Nothing is shared."}
           </CardTitle>
           <p className="mt-4 text-white/75">
             The law firm and the title company are engaged separately. Your matter stays with the law firm unless you
             ask, in writing, for something to be passed on.
           </p>
+          <button type="button" className="btn-gold mt-7" onClick={() => go("permission")}>
+            {state.title === "allowed" ? "View permission" : "Review a request"}
+            <ArrowRight size={17} aria-hidden />
+          </button>
+        </section>
+
+        <section className={`${card} lg:col-span-2`} aria-labelledby="optional-title">
+          <CardTitle eyebrow={["Optional", "Each one is your choice"]} id="optional-title">
+            From here
+          </CardTitle>
+          <div className="mt-3 xl:grid xl:grid-cols-3 xl:gap-x-8 xl:[&>*]:!border-t-0">
+            <Row icon={Lock} title="Connect by choice" sub="One request to the title company, or none" onClick={() => go("permission")} />
+            <Row
+              icon={state.record === "differs" ? TriangleAlert : GitCompareArrows}
+              title={state.record === "differs" ? "A record needs review" : "One home, two timelines"}
+              sub={state.record === "differs" ? "The property references differ" : "Legal work beside the closing"}
+              onClick={() => go(state.record === "differs" ? "record" : "timelines")}
+            />
+            <Row icon={HandHeart} title="Prepare a successor" sub="An optional guide for a future trustee" onClick={() => go("successor")} />
+          </div>
         </section>
       </div>
     </>

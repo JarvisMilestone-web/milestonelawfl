@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BookOpen, FileText, LayoutGrid } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, FileText, GitCompareArrows, LayoutGrid, Shield } from "lucide-react";
 import Photo from "@/components/Photo";
 import { Eyebrow, RowFact } from "@/components/ui";
 import { SAMPLE } from "@/lib/portal-sample";
@@ -85,6 +85,15 @@ export default function PortalWelcomePage() {
             </div>
             <div>
               <RowFact icon={BookOpen} title="Notes on the draft" sub="The attorney's notes beside the passage each one is about" />
+            </div>
+            <div>
+              <RowFact icon={GitCompareArrows} title="One home, two timelines" sub="The legal work beside the closing, joined only if the client allows it" />
+            </div>
+            <div>
+              <RowFact icon={Shield} title="What still needs attention" sub="A trust's assets one by one, each marked only on reviewed evidence" />
+            </div>
+            <div>
+              <RowFact icon={CalendarClock} title="A year in review" sub="An optional check-in: one change opens one question" />
             </div>
           </div>
         </div>
