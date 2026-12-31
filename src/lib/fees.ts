@@ -29,8 +29,8 @@ export interface Fee {
   withPackage?: number;
   /** The one kind of package the add-on figure belongs to. Left out, it applies to any package. */
   addOnTo?: "trusts";
-  /** The figure when bought on its own, where the listed one is the package rate. */
-  standAlone?: number;
+  /** The figure when bought on its own, where the listed one is the package rate: one figure, or a low and a high one. */
+  standAlone?: number | readonly [number, number];
   /** Documents or work the fee covers. */
   includes?: readonly string[];
   featured?: boolean;
@@ -110,7 +110,16 @@ export const FEES: readonly Fee[] = [
     plus: "recording",
     standAlone: 395,
   },
-  { id: "lady-bird-deed", group: "property", name: "Lady Bird deed", line: "Enhanced life estate deed", amount: 350, plus: "recording", standAlone: 395 },
+  {
+    id: "lady-bird-deed",
+    group: "property",
+    name: "Lady Bird deed",
+    line: "Enhanced life estate deed",
+    amount: 350,
+    plus: "recording",
+    // On its own the fee is a range, as on the firm's published price list.
+    standAlone: [400, 495],
+  },
   {
     id: "deed-into-trust",
     group: "property",
@@ -162,6 +171,11 @@ function resolve(f: Fee | string): Fee {
   return typeof f === "string" ? fee(f) : f;
 }
 
+/** One figure or a low and a high one, as a low and a high one. */
+function bounds(amount: number | readonly [number, number]): readonly [number, number] {
+  return typeof amount === "number" ? [amount, amount] : amount;
+}
+
 /** The bare figure: "$1,500", "$400–$495", or "Quote" when unsettled. */
 export function figure(f: Fee | string): string {
   const item = resolve(f);
@@ -184,7 +198,7 @@ export function priceNote(f: Fee | string): string | null {
   if (item.withPackage !== undefined) {
     return item.addOnTo === "trusts" ? `${money(item.withPackage)}${plus} with a trust package` : `${money(item.withPackage)} when added to a package`;
   }
-  if (item.standAlone !== undefined) return `${money(item.standAlone)}${plus} on its own`;
+  if (item.standAlone !== undefined) return `${span(...bounds(item.standAlone))}${plus} on its own`;
   return null;
 }
 
@@ -211,8 +225,7 @@ export function lowestIn(group: FeeGroup): number | null {
 export function aloneRate(f: Fee | string): readonly [number, number] | null {
   const item = resolve(f);
   if (item.amount === null) return null;
-  if (item.standAlone !== undefined) return [item.standAlone, item.standAlone];
-  return typeof item.amount === "number" ? [item.amount, item.amount] : item.amount;
+  return bounds(item.standAlone ?? item.amount);
 }
 
 /** What an item costs when it is added to a package: the named one, or any package when none is named. */

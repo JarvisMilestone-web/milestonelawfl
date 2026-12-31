@@ -35,7 +35,10 @@ describe("fee register", () => {
     expect(price("deed")).toBe("$325 + recording");
     expect(price("title-search")).toBe("$175 + client costs");
     expect(priceNote("poa")).toBe("$225 when added to a package");
-    expect(priceNote("lady-bird-deed")).toBe("$395 + recording on its own");
+    expect(priceNote("deed")).toBe("$395 + recording on its own");
+    // On its own a Lady Bird deed is a range, as on the firm's published price list.
+    expect(price("lady-bird-deed")).toBe("$350 + recording");
+    expect(priceNote("lady-bird-deed")).toBe("$400–$495 + recording on its own");
     expect(priceNote("will")).toBeNull();
     // A figure that is the least the work costs says so; work without a flat fee is quoted.
     expect(price("closing")).toBe("From $895");
@@ -55,6 +58,10 @@ describe("fee register", () => {
     expect(aloneRate("poa")).toEqual([395, 395]);
     expect(packageRate("poa")).toEqual([225, 225]);
     expect(aloneRate("deed-into-trust")).toEqual([400, 495]);
+    // A stand-alone figure may itself be a range; the package figure stays a single one.
+    expect(aloneRate("lady-bird-deed")).toEqual([400, 495]);
+    expect(packageRate("lady-bird-deed")).toEqual([350, 350]);
+    expect(packageRate("lady-bird-deed", "estate-plan")).toEqual([350, 350]);
   });
 
   it("gives a deed into the trust its lower figure only beside a trust package", () => {
@@ -82,6 +89,13 @@ describe("fee register", () => {
     expect(["plans", "trusts", ...listed].sort()).toEqual([...FEE_GROUP_ORDER].sort());
     // Each fee has a line a search result or another page can link to.
     expect(page).toContain("<FeeList ids={feesIn(group).map((f) => f.id)} anchors />");
+  });
+
+  it("puts a fee under its name on a phone, so a fee with a second line cannot squeeze the name", () => {
+    const list = readFileSync("src/components/FeeList.tsx", "utf8");
+    expect(list).toContain("flex-col !items-start !gap-2 sm:flex-row");
+    expect(list).toContain('className="sm:shrink-0 sm:text-right"');
+    expect(list).not.toMatch(/className="shrink-0 text-right"/);
   });
 
   it("is the only place a dollar figure is typed", () => {
@@ -144,6 +158,15 @@ describe("scope builder", () => {
   it("carries a price range through to the total", () => {
     const scope = buildScope(["deed-into-trust", "trust"]);
     expect(scope.alone).toEqual({ low: 1750 + 400, high: 1750 + 495, recording: true });
+  });
+
+  it("charges a Lady Bird deed its stand-alone range on its own, and its single figure beside a package", () => {
+    expect(buildScope(["lady-bird-deed"]).alone).toEqual({ low: 400, high: 495, recording: true });
+    const scope = buildScope(["will", "poa", "healthcare-poa", "lady-bird-deed"]);
+    expect(scope.alone).toEqual({ low: 595 + 395 + 395 + 400, high: 595 + 395 + 395 + 495, recording: true });
+    const plan = scope.packages.find((p) => p.id === "estate-plan");
+    expect(plan?.extra.map((e) => [e.id, e.low, e.high])).toEqual([["lady-bird-deed", 350, 350]]);
+    expect(plan).toMatchObject({ low: 1850, high: 1850, recording: true });
   });
 
   it("offers the medical package only when no will is chosen", () => {
