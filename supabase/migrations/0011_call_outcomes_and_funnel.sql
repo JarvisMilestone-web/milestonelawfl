@@ -1,9 +1,10 @@
 -- Milestone Scheduler · release one · what became of a call, and the funnel
 --
--- STATUS: written 2026-12-31. NOT YET APPLIED to "milestonelaw-prod". The app
--- works without it: a start that cannot be counted never stops a booking, and
--- the desk hides outcome marking and shows the sample funnel until these
--- functions answer. Cases 60-66 of supabase/tests/ledger_contract.sql cover it.
+-- STATUS: applied to "milestonelaw-prod" on 2026-12-31 and checked there with
+-- supabase/tests/ledger_contract.sql: 66 of 66 cases, 60-66 covering this file.
+-- The app also works on a database without it: a start that cannot be counted
+-- never stops a booking, and the desk hides outcome marking and shows the
+-- sample funnel until these functions answer.
 --
 -- The desk could already show the calls ahead. It could not say what became of
 -- a call once its time had passed, so nobody could tell how many booked calls
